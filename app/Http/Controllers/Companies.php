@@ -180,6 +180,7 @@ class Companies extends Controller
                 $row->pending = $row->pending ?? $row->published;
                 $row->published = null;
                 $row->published_at = null;
+                $row->public_preview = false;
                 $row->state = 'archived';
                 $message = 'تم إخفاء الشركة من الدليل';
             } else {

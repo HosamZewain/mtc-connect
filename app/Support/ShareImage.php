@@ -28,33 +28,20 @@ final class ShareImage
             $img->stripImage();
             $img->setImageFormat('jpeg');
             $img->setImageCompressionQuality(92);
-            if ($slot !== 'card') {
-                return $img->getImageBlob();
-            }
-            $photo = imagecreatefromstring($img->getImageBlob());
-            $img->clear();
-        } else {
-            abort_unless(extension_loaded('gd'), 503);
-            $source = @imagecreatefromstring($disk->get($path));
-            abort_unless($source, 404);
-            $photo = imagecreatetruecolor($width, $height);
-            imagefill($photo, 0, 0, 0xFFFFFF);
-            $side = min($info[0], $info[1]);
-            $w = $wide ? $info[0] : $side;
-            $h = $wide ? $info[1] : $side;
-            imagecopyresampled($photo, $source, 0, 0, intdiv($info[0] - $w, 2), intdiv($info[1] - $h, 2), $width, $height, $w, $h);
+
+            return $img->getImageBlob();
         }
-        if ($slot === 'card') {
-            $card = imagecreatefromjpeg(public_path('assets/share-member.jpg'));
-            $photo = imagescale($photo, 360, 360);
-            for ($y = 0; $y < 360; $y++) {
-                $half = (int) round(sqrt(180 ** 2 - ($y - 179.5) ** 2));
-                imagecopy($card, $photo, 304 - $half, 135 + $y, 180 - $half, $y, $half * 2, 1);
-            }
-            $photo = $card;
-        }
+        abort_unless(extension_loaded('gd'), 503);
+        $source = @imagecreatefromstring($disk->get($path));
+        abort_unless($source, 404);
+        $photo = imagecreatetruecolor($width, $height);
+        imagefill($photo, 0, 0, 0xFFFFFF);
+        $side = min($info[0], $info[1]);
+        $w = $wide ? $info[0] : $side;
+        $h = $wide ? $info[1] : $side;
+        imagecopyresampled($photo, $source, 0, 0, intdiv($info[0] - $w, 2), intdiv($info[1] - $h, 2), $width, $height, $w, $h);
         ob_start();
-        imagejpeg($photo,null,92);
+        imagejpeg($photo, null, 92);
 
         return ob_get_clean();
     }

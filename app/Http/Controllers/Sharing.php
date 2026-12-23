@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\PublicProfile;
+use App\Support\ShareCard;
+use App\Support\SharedItem;
 use App\Support\ShareImage;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
@@ -64,7 +66,7 @@ final class Sharing extends Controller
         $shareUrl = url('/u/'.$slug);
         $title = implode(' · ', array_filter([$profile['name'] ?? 'عضو في مجتمع المنصورة للتكنولوجيا', $profile['role'] ?? null]));
         $summary = Str::limit(Str::squish($profile['bio'] ?? 'تعرّف على عضو في مجتمع المنصورة للتكنولوجيا والأعمال على MTC Connect.'), 170);
-        $image = $profile['card'] ?? url('/assets/share-community.jpg');
+        $image = PublicProfile::cardUrl($owner);
         $indexed = $owner->share_indexed;
 
         return response()->view('people.public', compact('profile', 'shareUrl', 'title', 'summary', 'image', 'indexed'))
@@ -76,13 +78,59 @@ final class Sharing extends Controller
     {
         abort_if(auth()->check() && auth()->user()->state !== 'active', 404);
         $owner = $this->owner($slug);
-        $path = PublicProfile::photo($owner, $slot === 'cover' ? 'cover' : 'picture');
-        abort_unless($path && PublicProfile::imageUrl($owner, $slot, $path) === url("/u/$slug/$slot-$version.jpg"), 404);
+        $url = url("/u/$slug/$slot-$version.jpg");
+        if ($slot === 'card') {
+            abort_unless(PublicProfile::cardUrl($owner) === $url, 404);
+            $jpeg = ShareCard::jpeg('member', PublicProfile::card($owner));
+        } else {
+            $path = PublicProfile::photo($owner, $slot);
+            abort_unless($path && PublicProfile::imageUrl($owner, $slot, $path) === $url, 404);
+            $jpeg = ShareImage::jpeg($path, $slot);
+        }
 
-        return response(ShareImage::jpeg($path, $slot), 200, [
+        return response($jpeg, 200, [
             'Content-Type' => 'image/jpeg', 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store',
             'X-Robots-Tag' => $owner->share_indexed ? 'index' : 'noindex, noimageindex',
         ]);
+    }
+
+    // Private and missing records get the same page, so a guest can't tell which ones exist.
+    public function item(string $type, int $id)
+    {
+        $memberUrl = url(SharedItem::PATHS[$type].$id);
+        if (auth()->user()?->canBrowse()) {
+            return redirect($memberUrl);
+        }
+        $card = SharedItem::card($type, $id);
+        $page = SharedItem::page($type, $card);
+        $shareUrl = SharedItem::url($type, $id);
+        $image = $shareUrl.'/'.ShareCard::version($type, $card ?? SharedItem::GENERIC[$type]).'.jpg';
+
+        return response()->view('shared', $page + compact('type', 'memberUrl', 'shareUrl', 'image') + ['indexed' => false])
+            ->header('Cache-Control', 'private, no-store')
+            ->header('X-Robots-Tag', 'noindex, nofollow');
+    }
+
+    public function itemImage(string $type, int $id, string $version)
+    {
+        $card = SharedItem::card($type, $id) ?? SharedItem::GENERIC[$type];
+        abort_unless(ShareCard::version($type, $card) === $version, 404);
+
+        return response(ShareCard::jpeg($type, $card), 200, [
+            'Content-Type' => 'image/jpeg', 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store',
+            'X-Robots-Tag' => 'noindex, noimageindex',
+        ]);
+    }
+
+    // Meetups follow the choice in their admin form. Companies and opportunities belong to the member who added them.
+    public function saveItem(Request $r, string $type, int $id)
+    {
+        $r->validate(['public' => 'required|boolean']);
+        $updated = DB::table($type === 'company' ? 'companies' : 'opportunities')->where(['id' => $id, 'user_id' => $r->user()->id])
+            ->whereNotNull('published')->whereNotIn('state', ['archived', 'closed'])->update(['public_preview' => $r->boolean('public')]);
+        abort_unless($updated, 404);
+
+        return back()->with('ok', $r->boolean('public') ? 'التفاصيل بقت ظاهرة لأي حد معاه الرابط.' : 'الرابط بقى يعرض كارت عام من غير تفاصيل.');
     }
 
     public function sitemap()

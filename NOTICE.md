@@ -9,7 +9,7 @@ The community welcomes proposed contributions through [pull requests](CONTRIBUTI
 | Material | License and attribution |
 | --- | --- |
 | Laravel framework and framework-derived scaffolding | [MIT notice](docs/licenses/laravel.md) |
-| Cairo font files | [SIL Open Font License 1.1](public/assets/cairo-LICENSE) |
+| Cairo font files, including the static versions in `resources/share` with Arabic presentation forms mapped for GD | [SIL Open Font License 1.1](public/assets/cairo-LICENSE) |
 | Lucide icons and applicable inherited icon artwork | [Included license notices](public/assets/lucide-LICENSE) |
 | PHP dependencies installed by Composer | See [composer.lock](composer.lock) and the corresponding package licenses. Run `composer licenses` after installation. |
 

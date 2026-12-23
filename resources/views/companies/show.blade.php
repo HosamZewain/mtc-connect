@@ -19,6 +19,7 @@
 @else
 @include('companies.info',['version'=>'published'])
 @endif
+@if($company->published)<section class="panel">@include('partials.share-item',['type'=>'company','id'=>$company->id,'shareLabel'=>'شارك الشركة','owner'=>$own])</section>@endif
 @if($own && $company->state!=='archived')
 <form method="post" action="/companies/{{$company->id}}/decide" data-confirm="إخفاء الشركة وسحب أي طلب قيد المراجعة؟ تقدر تعدّلها وتبعتها للمراجعة تاني.">@csrf
 <input type="hidden" name="revision" value="{{$company->revision}}"><button class="plain danger" name="action" value="archive">{{$company->published?'إخفاء الشركة':'سحب الطلب'}}</button></form>

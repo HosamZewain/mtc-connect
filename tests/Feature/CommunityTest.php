@@ -1194,7 +1194,8 @@ class CommunityTest extends TestCase
         $this->assertSame([1200, 630], array_slice(getimagesize(public_path('assets/share-community.jpg')), 0, 2));
         $this->get('/sitemap.xml')->assertOk()->assertSee('/register')->assertDontSee('/login')->assertDontSee('/people')->assertDontSee('/events');
         $this->get('/login')->assertSee('noindex, nofollow');
-        $this->get('/register')->assertSee('og:image');
+        $this->get('/register')->assertSee('assets/share-register.jpg');
+        $this->assertSame([1200, 630], array_slice(getimagesize(public_path('assets/share-register.jpg')), 0, 2));
     }
 
     public function test_public_profile_is_opt_in_selective_and_revocable()
@@ -1230,6 +1231,11 @@ class CommunityTest extends TestCase
         $this->get($path)->assertSee('Confidential intro')->assertSee('ProfilePage')->assertDontSee('Product lead')->assertDontSee('open.example.com');
         $this->get($image)->assertNotFound();
         $this->get($photo)->assertNotFound();
+        $card = $this->get($path)->viewData('image');
+        $this->assertNotSame($image, $card);
+        if (extension_loaded('gd')) {
+            $this->get($card)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        }
         $this->get('/sitemap.xml')->assertSee($path);
         $this->actingAs($person->refresh())->post($save, [])->assertSessionHasNoErrors();
         $this->get($path)->assertNotFound();
@@ -1278,6 +1284,87 @@ class CommunityTest extends TestCase
         $this->get('/people/'.$b->id)->assertDontSee($v['title']);
         $this->get('/people/'.$a->id)->assertSee($v['title']);
         $this->get('/meetups/1/cover')->assertNotFound();
+    }
+
+    private function assertCard(string $url): void
+    {
+        if (extension_loaded('gd')) {
+            $image = $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertHeader('X-Robots-Tag', 'noindex, noimageindex')->getContent();
+            $this->assertSame([1200, 630], array_slice(getimagesizefromstring($image), 0, 2));
+        }
+    }
+
+    public function test_shared_meetup_shows_only_the_public_preview()
+    {
+        $admin = $this->admin();
+        Storage::disk('local')->put('events/cover.png', file_get_contents(public_path('assets/icon-192.png')));
+        DB::table('events')->insert(['title' => 'لقاء Flutter الأول', 'place' => 'قاعة تجريبية', 'description' => 'Members only agenda', 'cover' => 'events/cover.png', 'author' => $admin->id, 'state' => 'published', 'starts' => now()->addDay(), 'ends' => now()->addDays(2), 'created_at' => now()]);
+        $path = '/share/event/1';
+        $private = $this->get($path)->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow')->assertSee('og:image')->assertDontSee('لقاء Flutter')->assertDontSee('قاعة تجريبية');
+        $this->assertCard($private->viewData('image'));
+        $missing = $this->get('/share/event/999')->assertOk();
+        $this->assertSame($private->viewData('title'), $missing->viewData('title'));
+
+        DB::table('events')->update(['public_preview' => true]);
+        $this->get($private->viewData('image'))->assertNotFound();
+        $page = $this->get($path)->assertOk()->assertSee('og:title')->assertSee('لقاء Flutter الأول')->assertSee('قاعة تجريبية')->assertSee(memberDate(now()->addDay()))
+            ->assertDontSee('Members only agenda')->assertDontSee('events/cover.png')->assertDontSee($admin->name);
+        $image = $page->viewData('image');
+        $this->assertCard($image);
+        Storage::disk('local')->delete('events/cover.png');
+        $this->assertCard($image);
+
+        DB::table('events')->update(['title' => 'اسم جديد']);
+        $this->get($image)->assertNotFound();
+        $this->actingAs($this->user())->get($path)->assertRedirect('/events/1');
+        $this->get('/events/1')->assertOk()->assertSee('data-share-url="'.url($path).'"', false)->assertSee('شارك المناسبة');
+        auth()->logout();
+        foreach ([['state' => 'cancelled'], ['state' => 'draft'], ['state' => 'published', 'ends' => now()->subMinute()]] as $change) {
+            DB::table('events')->update($change);
+            $this->get($path)->assertOk()->assertDontSee('اسم جديد')->assertDontSee('قاعة تجريبية');
+        }
+        $this->actingAs($this->user(['state' => 'suspended']))->get($path)->assertOk()->assertDontSee('اسم جديد');
+    }
+
+    public function test_company_and_opportunity_owners_choose_what_guests_see()
+    {
+        $owner = $this->user();
+        $peer = $this->user();
+        $meta = ['user_id' => $owner->id, 'state' => 'published', 'published_at' => now(), 'created_at' => now(), 'updated_at' => now()];
+        $company = Company::forceCreate($meta + ['pending' => ['name' => 'Unreviewed Name', 'specialties' => ['AI'], 'links' => []], 'published' => ['name' => 'Delta Studio', 'specialties' => ['UX', 'Flutter'], 'city' => 'المنصورة', 'address' => 'Private street', 'phone' => '+201012345678', 'email' => 'private@example.com', 'description' => 'Members only text', 'links' => []]]);
+        $opp = DB::table('opportunities')->insertGetId($meta + ['published' => json_encode(['title' => 'Flutter role', 'kind' => 'توظيف', 'payment' => 'private', 'place' => 'Remote', 'description' => 'Members only text', 'skills' => 'Dart'])]);
+        foreach (['company' => ["/companies/$company->id", 'Delta Studio', $company->id], 'opportunity' => ["/opportunities/$opp", 'Flutter role', $opp]] as $type => [$full, $title, $id]) {
+            $path = "/share/$type/$id";
+            $before = $this->get($path)->assertOk()->assertDontSee($title);
+            $this->assertCard($before->viewData('image'));
+            $this->post($path, ['public' => 1])->assertRedirect('/login');
+            $this->actingAs($peer)->post($path, ['public' => 1])->assertNotFound();
+            $this->get($full)->assertOk()->assertSee('data-share-url="'.url($path).'"', false)->assertDontSee('name="public"', false);
+            $this->actingAs($owner)->get($full)->assertSee('name="public" value="1"', false);
+            $this->post($path, ['public' => 'maybe'])->assertSessionHasErrors('public');
+            $this->post($path, ['public' => 1])->assertSessionHasNoErrors()->assertRedirect();
+            $this->get($full)->assertSee('name="public" value="0"', false);
+            auth()->logout();
+            $page = $this->get($path)->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow')->assertSee($title)
+                ->assertDontSee('Members only text')->assertDontSee('Private street')->assertDontSee('1012345678')->assertDontSee('private@example.com')->assertDontSee('Unreviewed Name')->assertDontSee('أفضل عدم الإفصاح')->assertDontSee($owner->name);
+            $image = $page->viewData('image');
+            $this->assertCard($image);
+            $owner->update(['name' => 'Same person']);
+            $owner->forceFill(['state' => 'suspended'])->save();
+            $this->get($path)->assertOk()->assertDontSee($title);
+            $this->get($image)->assertNotFound();
+            $owner->forceFill(['state' => 'active'])->save();
+            $this->actingAs($owner)->post($path, ['public' => 0])->assertSessionHasNoErrors();
+            auth()->logout();
+            $this->get($path)->assertDontSee($title);
+            $this->get($image)->assertNotFound();
+        }
+        $this->actingAs($owner)->post("/share/company/$company->id", ['public' => 1]);
+        $this->post("/companies/$company->id/decide", ['revision' => 1, 'action' => 'archive'])->assertSessionHasNoErrors();
+        $this->assertFalse($company->refresh()->public_preview);
+        $this->post("/share/company/$company->id", ['public' => 1])->assertNotFound();
+        $this->post("/share/event/$company->id", ['public' => 1])->assertMethodNotAllowed();
+        $this->get('/sitemap.xml')->assertDontSee('/share/');
     }
 
     private function galleryVersion()
