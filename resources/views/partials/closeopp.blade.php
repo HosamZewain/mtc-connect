@@ -1,0 +1,1 @@
+<form action="/opportunities/{{$row->id}}/decide" method="post" data-confirm="الفرصة هتختفي من الفرص المفتوحة. تأكيد الإغلاق؟">@csrf<button class="plain danger" name="action" value="close">إغلاق الفرصة</button></form>

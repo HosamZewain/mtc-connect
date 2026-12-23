@@ -1,0 +1,17 @@
+User-agent: *
+Allow: /$
+Disallow: /admin
+Disallow: /files
+Disallow: /people
+Disallow: /companies
+Disallow: /events
+Disallow: /opportunities
+Disallow: /connections
+Disallow: /alerts
+Disallow: /profile
+Disallow: /settings
+Disallow: /verify
+Disallow: /reset
+Disallow: /home
+Disallow: /status
+Sitemap: https://mtc.hosam.dev/sitemap.xml

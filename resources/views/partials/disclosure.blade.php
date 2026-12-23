@@ -1,0 +1,1 @@
+<div class="box small"><b>بياناتك اللي هتظهر للطرف التاني بعد القبول</b><p>@if($myPhone=internationalPhone($me->whatsapp))<bdi dir="ltr">{{$myPhone}}</bdi> · @else راجع رقم WhatsApp. المتاح حاليًا هو الإيميل @endif <bdi>{{$me->p('contact')?:$me->email}}</bdi> <a href="/profile?tab=basics">تعديل</a></p></div>

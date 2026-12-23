@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Laravel tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_sqlite, sqlite3, dom, xml, gd, zip, bcmath, pcntl, curl
+          tools: composer:v2
+          coverage: none
+      - name: Install locked dependencies
+        run: |
+          composer validate --strict
+          composer install --no-interaction --no-progress --prefer-dist
+          composer check-platform-reqs
+      - name: Boot a disposable development instance
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          touch database/database.sqlite
+          php artisan migrate --no-interaction
+          php artisan db:seed --no-interaction
+          php artisan view:cache
+          php artisan view:clear
+      - name: Run the automated suite
+        run: vendor/bin/phpunit
+      - name: Exercise concurrent writes
+        run: APP_ENV=testing php tests/sqlite-concurrency.php
+      - name: Check browser script syntax
+        run: |
+          for file in public/assets/*.js public/sw.js; do node --check "$file"; done

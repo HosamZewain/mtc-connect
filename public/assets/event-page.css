@@ -1,0 +1,22 @@
+.event-layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,29%,344px);gap:20px;align-items:start}
+.event-side{min-width:0}
+.event-roster.panel{padding:16px 18px}
+.event-roster summary,.event-name{display:flex;align-items:center;gap:10px}
+.event-roster summary{font-size:17px;font-weight:800;color:var(--ink);list-style:none}
+.event-roster summary::-webkit-details-marker{display:none}
+.event-roster summary svg{color:var(--blue)}
+.event-roster summary svg:last-child{margin-inline-start:auto}
+.event-roster[open] summary svg:last-child{transform:rotate(180deg)}
+.event-roster[open] summary{margin-bottom:12px}
+.event-roster .row{gap:6px;margin:10px 0}
+.event-roster input[type=search]{flex:1;padding:6px 10px;min-height:40px;font-size:14px}
+.event-roster :is(button,.btn){padding:7px 10px;font-size:13px}
+.event-roster .pages{justify-content:center;font-size:13px;margin-bottom:0}
+.event-name{padding-block:10px;border-top:1px solid var(--line);font-size:14px;font-weight:700}
+.event-person{display:flex;align-items:center;min-width:0;gap:9px}
+.event-person .avatar{object-fit:cover;display:grid;place-items:center;border-radius:50%;width:34px;height:34px;background:var(--soft);color:var(--blue);flex:none}
+.event-name:nth-of-type(even) span.avatar{background:#def8f4;color:var(--mint)}
+.event-name form{margin-inline-start:auto}
+.event-name button{padding-inline:3px}
+.event-layout .eventcover.full-cover{max-height:360px;object-fit:contain;background:#f4f7fc}
+@media(max-width:860px){.event-layout{display:flex;flex-direction:column;align-items:stretch;gap:13px}.event-layout .event-side{order:-1}.event-roster.panel{padding:14px}.event-layout .rsvp-choices button{flex-direction:column}}

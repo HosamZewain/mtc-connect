@@ -1,0 +1,11 @@
+.gallery-upload{display:grid;justify-items:center;gap:10px;padding:22px 12px;text-align:center;border:2px dashed #b4c9fa;background:#f4f8ff;border-radius:16px;color:var(--blue);cursor:pointer}
+.gallery-upload svg{width:30px;height:30px}
+.gallery-upload input{width:min(100%,380px);font-size:14px;background:white}
+.gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:18px}
+.gallery-grid:empty,#gallery-status:empty{display:none}
+.gallery-grid img{display:block;width:100%;object-fit:cover;aspect-ratio:3/2;border-radius:12px}
+.gallery-grid .check{color:var(--red);font-size:14px}
+.gallery-grid article:has([type=checkbox]:checked) img{opacity:.4}
+#gallery-form small{font-weight:600}
+#gallery-status.error{color:var(--red)}
+#gallery-form .spread button{flex-grow:1}

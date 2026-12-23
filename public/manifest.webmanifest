@@ -1,0 +1,26 @@
+{
+  "name": "MTC Connect",
+  "short_name": "MTC Connect",
+  "lang": "ar",
+  "dir": "rtl",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "description": "مجتمع المنصورة للتكنولوجيا والأعمال. تواصل مع الأعضاء وتابع فرص التعاون واللقاءات.",
+  "categories": ["social", "business"],
+  "theme_color": "#214bdb",
+  "background_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

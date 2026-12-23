@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security or privacy issue privately
+    url: https://github.com/HosamZewain/mtc-connect/security/advisories/new
+    about: Keep sensitive findings and member information out of public issues.

@@ -1,0 +1,24 @@
+name: Feature request
+description: Suggest an improvement for community members or maintainers.
+body:
+  - type: markdown
+    attributes:
+      value: Use fictional examples. Leave out member information and private event details.
+  - type: textarea
+    id: need
+    attributes:
+      label: Who needs this and what are they trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe the smallest useful change and how we can tell it works.
+    validations:
+      required: true
+  - type: textarea
+    id: access
+    attributes:
+      label: Permissions and privacy
+      description: Which roles should see the data or take the action?

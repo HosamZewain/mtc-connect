@@ -1,0 +1,1 @@
+<span class="tag" style="background:{{$badge->color}}16;border:1px solid {{$badge->color}}40;color:#13264b"><span style="color:{{$badge->color}}">{{mtcIcon($badge->icon)}}</span> {{$badge->name}}</span>

@@ -1,0 +1,1 @@
+@if($paginator->hasPages())<div class="row pages">@if(!$paginator->onFirstPage())<a class="btn soft" href="{{$paginator->previousPageUrl()}}">السابق</a>@endif صفحة {{$paginator->currentPage()}} من {{$paginator->lastPage()}} @if($paginator->hasMorePages())<a class="btn soft" href="{{$paginator->nextPageUrl()}}">التالي</a>@endif</div>@endif

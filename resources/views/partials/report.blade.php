@@ -1,0 +1,2 @@
+<details><summary class="danger small">{{mtcIcon('flag')}} إبلاغ عن مخالفة</summary>
+<form class="stack compact" method="post" action="/report">@csrf<input type="hidden" name="kind" value="{{$kind}}"><input type="hidden" name="target" value="{{$target}}"><label>اشرح المشكلة<textarea name="message" required minlength="3" maxlength="900"></textarea></label><button class="danger">إرسال البلاغ للإدارة</button></form></details>

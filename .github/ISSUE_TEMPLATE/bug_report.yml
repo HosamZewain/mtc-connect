@@ -1,0 +1,33 @@
+name: Bug report
+description: Describe a reproducible problem in MTC Connect.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is public. Use fictional data and remove personal information, tokens and private URLs.
+        [Report security and privacy issues privately](https://github.com/HosamZewain/mtc-connect/security/advisories/new).
+  - type: input
+    id: area
+    attributes:
+      label: Page and user role
+      placeholder: Event details, signed-in member with an unpublished profile
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the starting state and each action in order.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the commit, PHP version or browser and device if known.

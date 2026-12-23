@@ -1,0 +1,111 @@
+/* Account settings */
+.account-settings .panel h2,.member-page .panel h2{font-size:21px;line-height:1.55}
+.account-settings .panel h3{font-size:16px}
+.visibility-form,.credentials>details,.credentials>.setting-row{border-top:1px solid var(--line)}
+.visibility-form{padding-top:16px;gap:12px}
+.visibility-form .check{gap:10px;font-weight:600;min-height:33px}
+.visibility-form .check:has(:disabled){color:var(--muted)}
+.visibility-form .spread{margin-top:4px}
+.credentials h2{padding-bottom:16px}
+.credentials>details{padding:14px 0}
+.credentials>details:last-child{padding-bottom:0}
+.credentials>.setting-row{padding:14px 0}
+.credentials .setting-row{display:flex;align-items:center;justify-content:space-between;color:var(--ink);gap:12px;font-weight:700;list-style:none}
+.setting-row::-webkit-details-marker{display:none}
+.setting-row>.line{min-width:0;gap:12px}
+.setting-row>.line>span{min-width:0}
+.setting-row svg{color:var(--blue)}
+.setting-row bdi,.resource small,.resource span>bdi[dir],.past-event small{display:block;font-size:14px;color:var(--muted);font-weight:550;text-align:start;overflow-wrap:anywhere}
+.setting-row bdi[dir=ltr],.resource small[dir=ltr],.resource span>bdi[dir=ltr]{text-align:right}
+.setting-row .edit-label,.setting-row .close-label{color:var(--blue);background:var(--soft);padding:10px 16px;border-radius:10px;font-size:14px;flex-shrink:0}
+.credentials details:not([open]) .close-label,.credentials details[open] .edit-label{display:none}
+.credentials details[open] summary{margin-bottom:0}
+.credentials details[open] form{padding:16px;background:#f6f9ff;border-radius:15px}
+.credentials summary:hover .edit-label{background:#dce8ff}
+.account-settings .textlink{font-size:14px}
+
+/* Member profile */
+.member-page{max-width:980px;margin:auto;--space:clamp(18px,3vw,30px)}
+.member-page .identity{padding:0;overflow:hidden;border-radius:22px}
+.member-cover{width:100%;display:block;height:clamp(142px,16vw,184px);object-fit:cover}
+.default-cover{background:linear-gradient(112deg,#182e93,#2252dc 43%,#1479d7 71%,#10b7ad)}
+.default-cover svg{display:block;width:100%;height:100%}
+.identity-content{padding:0 var(--space) var(--space);gap:16px}
+.portrait-row{display:flex;justify-content:space-between;align-items:end;gap:10px;margin-top:-62px;position:relative}
+.portrait-row .avatar{width:124px;height:124px;font-size:46px;border:5px solid white;box-shadow:0 4px 16px #0a34821c;background:linear-gradient(140deg,#eff8ff,#d9ebff);color:#244fd1}
+.portrait-row .btn{margin-bottom:2px;min-height:44px}
+.name-row{gap:8px}
+.name-row h1{font-size:clamp(25px,3vw,34px);line-height:1.35}
+.name-row i{width:7px;height:7px;display:inline-block;background:currentColor;border-radius:50%}
+.member-page dl,.member-page dd{margin:0}
+.member-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;padding:16px 0;border-block:1px solid var(--line)}
+.member-facts dt{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:14px;font-weight:600}
+.member-facts dt svg{width:17px;height:17px;color:var(--blue)}
+.member-facts dd{font-weight:750;margin-top:2px;font-size:16px}
+.member-page .panel .member-bio h2{font-size:17px;margin-bottom:4px}
+.member-page p.copy{line-height:1.95;color:#35496a;text-align:right}
+.member-page p.copy[dir=auto]:dir(ltr){text-align:left}
+.member-time{font-size:14px}
+.member-time b{margin-inline:4px 8px;color:var(--ink)}
+.member-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px}
+.member-columns>:only-child{grid-column:1/-1}
+.member-page .panel h2{display:flex;gap:10px;align-items:center}
+.section-icon{flex:none;height:38px;width:38px;display:grid;place-items:center;border-radius:12px;background:var(--soft);color:var(--blue)}
+.section-icon svg{width:22px;height:22px}
+.cooperation.offer{background:linear-gradient(158deg,#edfffa,#fff 69%);border-color:#b6e6de}
+.cooperation.need{background:linear-gradient(158deg,#edf3ff,#fff 69%);border-color:#ccddff}
+.cooperation.offer .section-icon{background:#007b70;color:white}
+.cooperation.need .section-icon{background:var(--blue);color:white}
+.cooperation article{padding-top:15px}
+.cooperation article+article{margin-top:16px;border-top:1px solid var(--line)}
+.cooperation .chips{margin-bottom:8px}
+.listing-details{font-size:14px;gap:6px 16px;color:var(--muted);margin-bottom:6px}
+.listing-details>span{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.listing-details bdi{color:var(--ink);font-weight:800}
+.expertise>div{display:grid;grid-template-columns:132px 1fr;gap:12px;align-items:center}
+.expertise>div+div{margin-top:16px}
+.expertise dt{font-weight:700}
+.expertise .tag{font-size:14px;color:#334d71;font-weight:650}
+.member-page .resource,.past-event{display:flex;align-items:center;gap:12px}
+.resource{border:1px solid var(--line);border-radius:14px;padding:12px 15px;font-weight:750}
+.resource:hover,.past-event:hover{text-decoration:none;color:#123dbb}
+.resource:hover{border-color:#85a4f5;background:#f8fbff}
+.resource>span,.past-event>span{min-width:0;flex:1}
+.resource small,.past-event small{margin-top:2px;font-size:13px}
+.past-event img{width:84px;height:60px;border-radius:10px}
+.past-event+.past-event{border-top:1px solid var(--line);padding-top:15px}
+.past-event strong{font-size:17px}
+.member-page #contact-info{border-color:#b6e6de}
+@media(max-width:800px){
+.member-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+.member-columns{grid-template-columns:minmax(0,1fr);gap:14px}
+.member-page .identity{border-radius:18px}
+.member-cover{height:128px}
+.portrait-row{margin-top:-45px}
+.portrait-row .avatar{width:98px;height:98px;font-size:36px;border-width:4px}
+.identity-content{gap:13px}
+}
+@media(max-width:580px){
+.member-page .panel h2,.account-settings .panel h2{font-size:19px}
+.member-facts{gap:12px;padding:12px 0}
+.member-facts dt{font-size:13px;gap:5px}
+.member-facts dd{font-size:15px}
+.member-cover{height:114px}
+.expertise>div{grid-template-columns:1fr;gap:6px}
+.section-icon{height:34px;width:34px;border-radius:10px}
+.listing-details{font-size:13px;gap:5px 13px}
+.account-settings .textlink{font-size:13px}
+.credentials .setting-row{gap:8px}
+.setting-row>.line{gap:8px}
+.setting-row .edit-label,.setting-row .close-label{padding:10px 12px}
+.credentials details[open] form{padding:12px}
+.portrait-row .btn{padding-inline:12px}
+}
+@media(max-width:360px){
+.member-page{--space:14px}
+.portrait-row .avatar{width:84px;height:84px}
+.portrait-row{margin-top:-34px}
+.account-settings .panel,.member-page .panel:not(.identity){padding:14px}
+.setting-row .line>svg{display:none}
+.account-settings .btn,.account-settings button{font-size:13px;padding-inline:10px}
+}

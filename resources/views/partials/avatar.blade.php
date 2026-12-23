@@ -1,0 +1,1 @@
+@if($person->p('picture')&&$person->state!=='suspended')<img class="avatar" alt="" src="/files/{{$person->id}}/picture?v={{imageVersion($person->p('picture'))}}&amp;size=avatar">@elseif($person->p('li_picture'))<img class="avatar" src="{{$person->p('li_picture')}}" referrerpolicy="no-referrer" alt="">@else<span class="avatar">{{mb_substr($person->name,0,1)}}</span>@endif
