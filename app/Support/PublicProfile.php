@@ -44,6 +44,23 @@ final class PublicProfile
         return url('/u/'.$owner->share_slug.'/'.$slot.'-'.$version.'.jpg');
     }
 
+    // Only the selected fields that are drawn on the preview image.
+    public static function card(User $owner): array
+    {
+        $allowed = $owner->share_fields ?? [];
+
+        return [
+            'name' => in_array('name', $allowed, true) ? $owner->name : null,
+            'role' => in_array('role', $allowed, true) ? $owner->p('role') : null,
+            'photo' => self::photo($owner, 'picture'),
+        ];
+    }
+
+    public static function cardUrl(User $owner): string
+    {
+        return url('/u/'.$owner->share_slug.'/card-'.ShareCard::version('member', self::card($owner)).'.jpg');
+    }
+
     // Build the public representation explicitly. Never serialize a User or a profile draft.
     public static function data(User $owner): array
     {
@@ -63,9 +80,6 @@ final class PublicProfile
         foreach (['picture', 'cover'] as $key) {
             if ($path = self::photo($owner, $key)) {
                 $fields[$key] = self::imageUrl($owner, $key, $path);
-                if ($key === 'picture') {
-                    $fields['card'] = self::imageUrl($owner, 'card', $path);
-                }
             }
         }
         $fields['links'] = array_intersect_key(self::links($owner), $allowed);

@@ -13,7 +13,7 @@ class Company extends Model
 
     protected function casts(): array
     {
-        return ['pending' => 'json:unicode', 'published' => 'json:unicode', 'published_at' => 'datetime', 'revision' => 'integer'];
+        return ['pending' => 'json:unicode', 'published' => 'json:unicode', 'published_at' => 'datetime', 'revision' => 'integer', 'public_preview' => 'boolean'];
     }
 
     public function submitter()

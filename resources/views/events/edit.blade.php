@@ -17,8 +17,8 @@
 <script defer src="/assets/event-cover.js?v=1"></script>
 @if($me->allowed('publishEvent'))
 <input type="hidden" name="preview_control" value="1">
-<label class="check"><input type="checkbox" name="public_preview" value="1" @checked(old('preview_control')?old('public_preview'):$event?->public_preview)>عرض اسم المناسبة وتاريخها وغلافها للزوار على الرئيسية بعد النشر وحتى نهاية اللقاء</label>
-<small>المكان والتفاصيل والتسجيل وقائمة الحضور للأعضاء المقبولين فقط.</small>
+<label class="check"><input type="checkbox" name="public_preview" value="1" @checked(old('preview_control')?old('public_preview'):$event?->public_preview)>عرض المناسبة للزوار بعد النشر وحتى نهاية اللقاء</label>
+<small>الاسم والتاريخ والغلاف بيظهروا على الرئيسية، ومعاهم المكان في رابط المشاركة وصورته. التفاصيل والتسجيل وقائمة الحضور للأعضاء بس.</small>
 @endif
 <details @if($event?->capacity) open @endif><summary>لو المكان ليه حد أقصى للحضور</summary><label>السعة الاختيارية<input type="number" name="capacity" min="1" max="20000" value="{{old('capacity',$event?->capacity)}}"></label><small>سيبها فاضية للتسجيل المباشر من غير حد. لو حددت عدد، هيظهر الانتظار لما العدد يكتمل.</small></details>
 <button>{{$event?->state==='published'?'تحديث المناسبة المنشورة':'حفظ المسودة ومعاينتها'}}</button></form>

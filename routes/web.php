@@ -19,6 +19,8 @@ Route::get('/sitemap.xml', [Sharing::class, 'sitemap']);
 Route::get('/u/{slug}', [Sharing::class, 'show'])->where('slug', '[a-z0-9-]{3,48}')->name('shared.profile');
 Route::get('/meetups/{id}/cover', [Events::class, 'publicCover'])->whereNumber('id');
 Route::get('/u/{slug}/{slot}-{version}.jpg', [Sharing::class, 'image'])->where(['slug' => '[a-z0-9-]{3,48}', 'slot' => 'card|picture|cover', 'version' => '[a-f0-9]{20}']);
+Route::get('/share/{type}/{id}', [Sharing::class, 'item'])->whereIn('type', ['event', 'company', 'opportunity'])->where('id', '[0-9]{1,18}')->name('shared.item');
+Route::get('/share/{type}/{id}/{version}.jpg', [Sharing::class, 'itemImage'])->whereIn('type', ['event', 'company', 'opportunity'])->where(['id' => '[0-9]{1,18}', 'version' => '[a-f0-9]{20}']);
 Route::get('/gallery/{name}', [Account::class, 'photo'])->where('name', '[a-zA-Z0-9._-]+');
 Route::middleware('guest')->group(function () {
     foreach (['login', 'register', 'forgot'] as $name) {
@@ -72,6 +74,7 @@ Route::middleware(Member::class.':browse')->group(function () {
 Route::middleware(Member::class)->group(function () {
     Route::post('/suggest', [Directory::class, 'suggest'])->middleware('throttle:8,10');
     Route::post('/settings/sharing', [Sharing::class, 'save'])->middleware('throttle:30,1');
+    Route::post('/share/{type}/{id}', [Sharing::class, 'saveItem'])->whereIn('type', ['company', 'opportunity'])->where('id', '[0-9]{1,18}')->middleware('throttle:30,1');
     Route::get('/profile/work/{id?}', [Portfolio::class, 'index'])->whereNumber('id');
     Route::post('/profile/work/{id?}', [Portfolio::class, 'save'])->whereNumber('id')->middleware('throttle:30,10,portfolio');
     Route::get('/people/{person}/work/{id}', [Portfolio::class, 'image'])->whereNumber('id');

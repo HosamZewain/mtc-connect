@@ -4,7 +4,8 @@
 <div class="narrow stack">
 <a href="/opportunities{{$me->is($owner)?'?mine=1':($sent?'?interested=1':'')}}">{{$me->is($owner)?'فرص أضفتها':($sent?'اهتماماتي':'الرجوع للفرص')}}</a>
 <div class="panel stack">@include('partials.oppinfo')
-@include('partials.opp-author',['author'=>$owner])</div>
+@include('partials.opp-author',['author'=>$owner])
+@if($row->state==='published')@include('partials.share-item',['type'=>'opportunity','id'=>$row->id,'shareLabel'=>'شارك الفرصة','owner'=>$me->is($owner)])@endif</div>
 @if($me->state==='active')
 @if($me->is($owner))
 <div class="panel stack"><b>حالة الفرصة · {{stateLabel($row->state)}}</b>

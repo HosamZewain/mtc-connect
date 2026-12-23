@@ -5,8 +5,8 @@
 @endonce
 <div class="share-box" data-share-url="{{$shareUrl}}">
 <div class="row">
-<button class="soft" type="button" dir="ltr" data-share>{{mtcIcon('share-2')}} Share Profile</button>
-<button class="outline" type="button" dir="ltr" data-copy>{{mtcIcon('copy')}} Copy Link</button>
+<button class="soft" type="button" dir="auto" data-share>{{mtcIcon('share-2')}} {{$shareLabel??'Share Profile'}}</button>
+<button class="outline" type="button" dir="auto" data-copy>{{mtcIcon('copy')}} {{isset($shareLabel)?'نسخ الرابط':'Copy Link'}}</button>
 @if($manage??false)<a class="textlink" href="/settings#sharing">إعدادات المشاركة</a>@endif
 </div>
 <div hidden class="share-other">

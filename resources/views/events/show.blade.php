@@ -23,6 +23,7 @@
 <h1>{{$event->title}}</h1><div class="line">{{mtcIcon('calendar-days')}} {{startsOn($event->starts)}} — {{substr($event->starts,0,10)===substr($event->ends,0,10)?\Carbon\Carbon::parse($event->ends)->locale('ar')->translatedFormat('g:i A'):startsOn($event->ends)}} بتوقيت القاهرة</div>
 <div class="line">{{mtcIcon('map-pin')}} {{$event->place}}</div>
 @if($event->state==='published')
+@include('partials.share-item',['type'=>'event','id'=>$event->id,'shareLabel'=>'شارك المناسبة'])
 @if(now()->lt($event->starts))
 <form action="/events/{{$event->id}}/rsvp" method="post" class="highlight stack">@csrf
 @php

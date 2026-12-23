@@ -49,7 +49,7 @@ An account in `draft` and a row in `profile_drafts` describe different things. A
 
 | Viewer | Access |
 | --- | --- |
-| Guest | Public site content, deliberately published meetup previews and opt-in public profile fields |
+| Guest | Public site content, deliberately published meetup previews, opt-in public profile fields and the company or opportunity summaries that their owners opened to guests |
 | Draft, pending or revision requested | Directory summaries, company and opportunity browsing, meetup details and RSVP. Profile editing follows the account state. |
 | Active member | Eligible member profiles and community interactions subject to visibility, blocks, audience and ownership checks |
 | Moderator | Individual capabilities granted by the owner. Registration management does not grant access to the attendance contact export. |
@@ -63,6 +63,8 @@ An account in `draft` and a row in `profile_drafts` describe different things. A
 - [Profile](../app/Http/Controllers/Profile.php) verifies each revision before replacing saved data. Keep uploads private and discard staged files if a stale revision is rejected.
 - [Directory](../app/Http/Controllers/Directory.php) and [MemberSearch](../app/Support/MemberSearch.php) apply visibility and search rules. Fold Arabic variants consistently and exclude private or paused listings.
 - [PublicProfile](../app/Support/PublicProfile.php) builds an explicit set of selected fields. A member's full record, CV, private needs and draft data must stay out of public pages, metadata and sitemaps. Public sharing and search indexing are separate choices.
+- [SharedItem](../app/Support/SharedItem.php) builds what a guest sees at `/share/{type}/{id}` for a meetup, company or opportunity. Meetups follow `public_preview` until they end, and show their title, date, cover and place. Company and opportunity owners opt in from the item's page, and it is off by default. Everything else, including missing records, returns the same generic page. Members who can browse are redirected to the full page.
+- [ShareCard](../app/Support/ShareCard.php) draws the 1200x630 link previews with GD, on top of the artwork in `resources/share`. [ArabicText](../app/Support/ArabicText.php) joins and orders Arabic letters because GD does not. The image address contains a hash of the visible data, so an edit gets a new address and a revoked one returns 404. Increase `ShareCard::DESIGN` after changing the artwork.
 - [Social](../app/Http/Controllers/Social.php) handles connection decisions, blocks and reports. The accepted relationship affects contact visibility. Evaluate blocks in both directions.
 
 ### Moderation and meetups
