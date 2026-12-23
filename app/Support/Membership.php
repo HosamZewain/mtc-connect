@@ -2,7 +2,7 @@
 
 namespace App\Support;
 
-use App\Http\Controllers\Events;
+use App\Http\Controllers\EventsController;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -61,7 +61,7 @@ final class Membership
             DB::table('connections')->where(fn ($q) => $q->where('sender', $u->id)->orWhere('recipient', $u->id))->whereIn('state', ['accepted', 'pending'])->update(['state' => 'ended', 'updated_at' => now()]);
         }
         if (in_array($action, ['suspended', 'rejected'], true)) {
-            Events::removeMember($u->id);
+            EventsController::removeMember($u->id);
         }
         $u->save();
         inform($u->id, 'حالة عضويتك · '.stateLabel($u->state), '/status', $note);

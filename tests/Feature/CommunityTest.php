@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Http\Controllers\Admin;
+use App\Http\Controllers\AdminController;
 use App\Jobs\DeliverPush;
 use App\Models\Company;
 use App\Models\User;
@@ -78,7 +78,7 @@ class CommunityTest extends TestCase
         $this->get('/admin/access?sort=oldest')->assertOk()->assertSee('sort=oldest&amp;page=2', false);
         $this->get('/admin/members')->assertSee('data-dialog="admission"', false);
         $this->get('/admin/events')->assertSee('إنشاء مناسبة');
-        foreach (array_keys(Admin::NAV) as $page) {
+        foreach (array_keys(AdminController::NAV) as $page) {
             $this->get('/admin/'.$page)->assertOk()->assertSee('<table', false);
             if (! in_array($page, ['site', 'gallery', 'dashboard'])) {
                 $this->get('/admin/'.$page.'?q=999&sort=oldest')->assertOk();
@@ -116,7 +116,7 @@ class CommunityTest extends TestCase
         foreach (['/home', '/people', '/people/'.$person->id, '/profile', '/connections', '/settings', '/alerts', '/opportunities', '/events', '/admin/events/edit', '/opportunities/edit', '/admin/members/'.$person->id, '/admin/preview'] as $path) {
             $this->get($path)->assertOk();
         }
-        foreach (array_keys(Admin::NAV) as $key) {
+        foreach (array_keys(AdminController::NAV) as $key) {
             $this->get('/admin/'.$key)->assertOk();
         }
     }

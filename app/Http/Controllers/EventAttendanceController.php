@@ -3,13 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
-use App\Support\AttendanceWorkbook;
-use App\Support\MemberSearch;
+use App\Support\{
+    AttendanceWorkbook,
+    MemberSearch
+};
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-final class EventAttendance extends Controller
+final class EventAttendanceController extends Controller
 {
     private function event(Request $request, int $id): object
     {
@@ -63,7 +65,7 @@ final class EventAttendance extends Controller
 
         return response($file, 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Content-Disposition' => 'attachment; filename="MTC-event-'.$event->id.'-attendance-'.now()->format('Y-m-d').'.xlsx"',
+            'Content-Disposition' => 'attachment; filename="MTC-event-' . $event->id . '-attendance-' . now()->format('Y-m-d') . '.xlsx"',
             'Cache-Control' => 'private, no-store',
             'X-Robots-Tag' => 'noindex, nofollow',
         ]);

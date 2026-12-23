@@ -3,13 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
-use App\Support\MemberSearch;
-use App\Support\ShareImage;
+use App\Support\{MemberSearch, ShareImage};
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\{DB, Storage};
 
-class Events extends Controller
+class EventsController extends Controller
 {
     public static function withAttendance(array $columns = ['events.*'])
     {
@@ -81,13 +79,13 @@ class Events extends Controller
         $rows = DB::table('rsvps')->where('event_id', $e->id);
         $count = (clone $rows)->where('state', 'confirmed')->count();
         $slots = $e->capacity === null ? PHP_INT_MAX : max(0, $e->capacity - $count);
-        if (! $slots) {
+        if (!$slots) {
             return;
         }
         $queue = (clone $rows)->where('state', 'waiting')->whereIn('user_id', User::whereIn('state', User::BROWSING_STATES)->select('id'))->orderBy('id')->limit($slots)->get();
         foreach ($queue as $w) {
             DB::table('rsvps')->where('id', $w->id)->update(['state' => 'confirmed', 'updated_at' => now()]);
-            inform($w->user_id, 'دورك جه واتأكد مكانك في المناسبة', '/events/'.$e->id);
+            inform($w->user_id, 'دورك جه واتأكد مكانك في المناسبة', '/events/' . $e->id);
         }
     }
 
@@ -124,7 +122,7 @@ class Events extends Controller
                 self::promote($event);
                 if ($uid !== $u->id) {
                     recordAction('إلغاء تسجيل', $id, (string) $uid);
-                    inform($uid, 'اتلغى تسجيلك في المناسبة', '/events/'.$id);
+                    inform($uid, 'اتلغى تسجيلك في المناسبة', '/events/' . $id);
                 }
 
                 return 'تم إلغاء المشاركة.';
@@ -151,7 +149,7 @@ class Events extends Controller
             }
             self::promote($event);
             $full = $event->capacity !== null && DB::table('rsvps')->where(['event_id' => $id, 'state' => 'confirmed'])->count() >= $event->capacity;
-            ensureThat(! $full || $r->action === 'wait', 'العدد اكتمل. تقدر تنضم لقائمة الانتظار.');
+            ensureThat(!$full || $r->action === 'wait', 'العدد اكتمل. تقدر تنضم لقائمة الانتظار.');
             $rows->insert($key + ['state' => $full ? 'waiting' : 'confirmed', 'created_at' => now()]);
 
             return $full ? 'انضمّيت لقائمة الانتظار.' : 'سجّلت حضورك.';
@@ -186,7 +184,7 @@ class Events extends Controller
             $data[$f] = $r->date($f)->toDateTimeString();
         }
         $id = DB::transaction(function () use ($data, $id) {
-            if (! $id) {
+            if (!$id) {
                 return DB::table('events')->insertGetId($data + ['author' => auth()->id(), 'created_at' => now()]);
             }
             $e = DB::table('events')->where('id', $id)->lockForUpdate()->firstOrFail();
@@ -199,7 +197,7 @@ class Events extends Controller
             DB::table('events')->where('id', $id)->update($data + ['updated_at' => now()]);
             if ($e->starts !== $data['starts'] || $e->place !== $data['place'] || $e->ends !== $data['ends']) {
                 foreach ($regs->where('state', '!=', 'declined')->pluck('user_id') as $uid) {
-                    inform($uid, 'تغيير في موعد أو مكان مناسبة مسجل فيها', '/events/'.$id);
+                    inform($uid, 'تغيير في موعد أو مكان مناسبة مسجل فيها', '/events/' . $id);
                 }
             }
             self::promote(DB::table('events')->find($id));
@@ -208,7 +206,7 @@ class Events extends Controller
         });
         recordAction('حفظ مناسبة', $id);
 
-        return redirect('/events/'.$id)->with('ok', isset($data['cover']) ? 'تم حفظ المناسبة والغلاف.' : 'تم حفظ المناسبة.');
+        return redirect('/events/' . $id)->with('ok', isset($data['cover']) ? 'تم حفظ المناسبة والغلاف.' : 'تم حفظ المناسبة.');
     }
 
     public function decide(Request $r, int $id)
@@ -223,7 +221,7 @@ class Events extends Controller
                 ensureThat($e->state === 'draft' && now()->lt($e->starts), 'راجع حالة المناسبة وميعادها.');
             }
             DB::table('events')->where('id', $id)->update(['state' => $publishing ? 'published' : 'cancelled', 'updated_at' => now()]);
-            if (! $publishing) {
+            if (!$publishing) {
                 foreach (DB::table('rsvps')->where('event_id', $id)->where('state', '!=', 'declined')->pluck('user_id') as $uid) {
                     inform($uid, 'تم إلغاء مناسبة مسجل فيها', '/alerts', $e->title);
                 }

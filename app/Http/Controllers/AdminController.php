@@ -2,19 +2,25 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Company;
-use App\Models\ProfileDraft;
-use App\Models\User;
-use App\Support\AdminTable;
-use App\Support\CommunityStats;
-use App\Support\MemberSearch;
-use App\Support\Membership;
+use App\Models\{
+    Company,
+    ProfileDraft,
+    User
+};
+use App\Support\{
+    AdminTable,
+    CommunityStats,
+    MemberSearch,
+    Membership
+};
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\{
+    DB,
+    Storage
+};
 use Illuminate\Validation\Rule;
 
-class Admin extends Controller
+class AdminController extends Controller
 {
     public const NAV = [
         'dashboard' => ['لوحة الإحصائيات', 'layout-grid', 'dashboard'],

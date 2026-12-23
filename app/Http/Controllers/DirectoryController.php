@@ -2,17 +2,21 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Company;
-use App\Models\ProfileDraft;
-use App\Models\User;
-use App\Support\CommunityStats;
-use App\Support\MemberProfile;
-use App\Support\MemberSearch;
+use App\Models\{
+    Company,
+    ProfileDraft,
+    User
+};
+use App\Support\{
+    CommunityStats,
+    MemberProfile,
+    MemberSearch
+};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-class Directory extends Controller
+class DirectoryController extends Controller
 {
     private function cards($people, $terms, ?Request $filters = null, ?MemberSearch $search = null): array
     {
