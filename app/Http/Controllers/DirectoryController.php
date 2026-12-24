@@ -47,8 +47,8 @@ class DirectoryController extends Controller
     {
         $u = $r->user();
         $people = User::visible($u)->latest('joined_at')->latest('id')->limit(6)->get();
-        $opps = Opportunities::withAuthor(Opportunities::visible($u))->latest('published_at')->limit(4)->get();
-        $events = Events::withAttendance()->where('state', 'published')->where('ends', '>', now())->orderBy('starts')->limit(3)->get();
+        $opps = OpportunitiesController::withAuthor(OpportunitiesController::visible($u))->latest('published_at')->limit(4)->get();
+        $events = EventsController::withAttendance()->where('state', 'published')->where('ends', '>', now())->orderBy('starts')->limit(3)->get();
         $requests = DB::table('connections')->where(['recipient' => $u->id, 'state' => 'pending'])->whereIn('sender', User::visible($u)->select('id'))->latest('id')->limit(4)->get();
 
         $cards = $this->cards($people, listingTerms());
@@ -78,7 +78,7 @@ class DirectoryController extends Controller
             ->get(['events.id', 'events.title', 'events.place', 'events.starts', 'events.cover']);
 
         $terms = DB::table('terms')->where('state', 'active')->pluck('label', 'id');
-        $works = Portfolio::visible($person, $own, $link?->state === 'accepted')->get();
+        $works = PortfolioController::visible($person, $own, $link?->state === 'accepted')->get();
         $network = MemberProfile::network($viewer, $person, $memberPreview);
         // Only the approved snapshot belongs on the profile, including the owner's preview.
         $pages = $r->only(['opportunities_page', 'companies_page', 'connections_page']);
@@ -87,7 +87,7 @@ class DirectoryController extends Controller
         }
         $network?->appends($pages);
         $columns = ['id', 'published', 'published_at'];
-        $opportunities = Opportunities::visible($viewer)->where('user_id', $person->id)->whereNotNull('published')
+        $opportunities = OpportunitiesController::visible($viewer)->where('user_id', $person->id)->whereNotNull('published')
             ->latest('published_at')->latest('id')->paginate(4, $columns, 'opportunities_page')
             ->appends($pages)->fragment('member-opportunities');
         $companies = Company::listed($viewer)->where('user_id', $person->id)

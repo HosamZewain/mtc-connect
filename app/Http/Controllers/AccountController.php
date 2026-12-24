@@ -15,7 +15,7 @@ class AccountController extends Controller
     public function landing(Request $request)
     {
         if ($request->user()?->canBrowse()) {
-            return (new Directory)->home($request);
+            return (new DirectoryController)->home($request);
         }
         $site = setting('site', siteDefaults());
         $stats = CommunityStats::totals();
@@ -40,7 +40,7 @@ class AccountController extends Controller
 
                 return $card;
             });
-        $featuredEvents = Events::withAttendance(['title', 'starts', 'cover', 'id'])->where(['state' => 'published', 'public_preview' => true])->where('ends', '>', now())->orderBy('starts')->limit(3)->get();
+        $featuredEvents = EventsController::withAttendance(['title', 'starts', 'cover', 'id'])->where(['state' => 'published', 'public_preview' => true])->where('ends', '>', now())->orderBy('starts')->limit(3)->get();
 
         return compact('featuredMembers', 'featuredEvents');
     }
@@ -173,7 +173,7 @@ class AccountController extends Controller
             'draft' => redirect('/profile'),
             'pending' => view('auth.pending', [
                 'skills' => DB::table('terms')->where(['kind' => 'skill', 'state' => 'active'])->orderBy('label')->get(),
-                'revision' => Profile::pendingRevision($u),
+                'revision' => ProfileController::pendingRevision($u),
             ]),
             default => view('auth.status')
         };

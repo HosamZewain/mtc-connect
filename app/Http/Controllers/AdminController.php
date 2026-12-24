@@ -108,7 +108,7 @@ class AdminController extends Controller
             'companies' => Company::with('submitter:id,name,state')->orderByRaw("case when state='pending' then 0 else 1 end"),
             'opps' => DB::table('opportunities')->orderByRaw("case when pending is not null and state!='closed' then 0 else 1 end"),
             'terms' => DB::table('terms')->orderByRaw("case when state='pending' then 0 else 1 end"),
-            'events' => Events::withAttendance(),
+            'events' => EventsController::withAttendance(),
             'badges','audit' => DB::table($page),
             'news' => DB::table('announcements')->when(! $u->super, fn ($q) => $q->where('actor', $u->id)),
             default => null
@@ -207,7 +207,7 @@ class AdminController extends Controller
         DB::transaction(function () use ($person, $action, $r) {
             $u = User::lockForUpdate()->findOrFail($person->id);
             if ($u->state === 'pending' && $r->has('revision')) {
-                ensureThat(hash_equals(Profile::pendingRevision($u), (string) $r->string('revision')), 'العضو حدّث بروفايله. راجع البيانات الجديدة قبل القرار.');
+                ensureThat(hash_equals(ProfileController::pendingRevision($u), (string) $r->string('revision')), 'العضو حدّث بروفايله. راجع البيانات الجديدة قبل القرار.');
             }
             Membership::decide($r->user(), $u, $action, $r->note);
         });
@@ -244,7 +244,7 @@ class AdminController extends Controller
                 abort_unless($r->action === 'delete' && $r->boolean('confirm'), 422);
                 $member = User::lockForUpdate()->findOrFail($row->user_id);
                 abort_if($member->super || $u->is($member) || ($member->permissions && ! $u->super), 403);
-                Events::removeMember($member->id);
+                EventsController::removeMember($member->id);
                 DB::table('sessions')->where('user_id', $member->id)->delete();
                 DB::table('password_reset_tokens')->where('email', $member->email)->delete();
                 DB::table('reports')->where('subject', $member->id)->delete();
@@ -427,7 +427,7 @@ class AdminController extends Controller
             return privateImage('gallery/'.$photo);
         }
 
-        return view('welcome', Account::featured() + ['site' => $site, 'preview' => true, 'stats' => CommunityStats::totals()]);
+        return view('welcome', AccountController::featured() + ['site' => $site, 'preview' => true, 'stats' => CommunityStats::totals()]);
     }
 
     public function news(Request $r)
