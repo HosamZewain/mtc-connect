@@ -1,5 +1,5 @@
 @php
-    $types = \App\Http\Controllers\Profile::LINK_TYPES;
+    $types = \App\Http\Controllers\ProfileController::LINK_TYPES;
     $linkLabel = is_string($it['label'] ?? null) ? trim($it['label']) : '';
     $known = collect($types)->first(fn($name) => strcasecmp($name, $linkLabel) === 0);
     $linkType = $it['type'] ?? $known ?? ($linkLabel === '' ? 'Website' : 'Other');

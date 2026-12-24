@@ -69,7 +69,7 @@ class DirectoryController extends Controller
         $own = $viewer->is($person) && ! $memberPreview;
         $items = DB::table('listings')->where('user_id', $person->id)->when(! $own, fn ($q) => $q->where('active', true)->where('private', false))->orderBy('id')->get();
         $link = $viewer->connection($person);
-        $retry = ! $link && ! $person->is($viewer) ? Social::retryAt($viewer, $person) : null;
+        $retry = ! $link && ! $person->is($viewer) ? SocialController::retryAt($viewer, $person) : null;
 
         $attended = DB::table('rsvps')->join('events', 'events.id', '=', 'rsvps.event_id')
             ->where('rsvps.user_id', $person->id)->where('rsvps.state', 'confirmed')
