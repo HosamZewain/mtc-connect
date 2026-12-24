@@ -15,7 +15,7 @@
 </head>
 @php
 $me=auth()->user();
-$nav??=\App\Http\Controllers\Admin::nav();
+$nav??=\App\Http\Controllers\AdminController::nav();
 $page??=request()->segment(2);
 $groups=['نظرة عامة'=>['dashboard'],'المجتمع'=>['members','companies','opps','events','reports','deletion'],'المحتوى'=>['terms','badges','gallery','site','news'],'النظام'=>['access','audit']];
 @endphp

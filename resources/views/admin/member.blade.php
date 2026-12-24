@@ -17,7 +17,7 @@
 @if(($person->state==='pending'&&($me->allowed('accept')||$me->allowed('reject')))||(in_array($person->state,['active','suspended'])&&$me->allowed('suspend')))
 <form method="post" class="panel stack">@csrf<label>رسالة للعضو مطلوبة عند الرفض أو طلب استكمال أو الإيقاف<textarea name="note" maxlength="500">{{old('note')}}</textarea></label><div class="row">
 @if($person->state==='pending')
-<input type="hidden" name="revision" value="{{\App\Http\Controllers\Profile::pendingRevision($person)}}">
+<input type="hidden" name="revision" value="{{\App\Http\Controllers\ProfileController::pendingRevision($person)}}">
 @if($me->allowed('accept'))<button name="action" value="active">قبول العضوية</button>@endif
 @if($me->allowed('reject'))<button name="action" value="revise" class="outline">طلب استكمال</button><button class="danger" name="action" value="rejected">رفض</button>@endif
 @elseif($person->state==='active')<button name="action" class="danger" value="suspended" data-confirm="الإيقاف هينهي الاتصالات ويلغي تسجيلات الحضور. متأكد؟">إيقاف العضو</button>

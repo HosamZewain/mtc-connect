@@ -5,11 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Support\DevicePush;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\{
+    Carbon,
+    Facades\DB
+};
 use Illuminate\Validation\ValidationException;
 
-class Social extends Controller
+class SocialController extends Controller
 {
     public function inbox(Request $r)
     {

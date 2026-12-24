@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-class Opportunities extends Controller
+class OpportunitiesController extends Controller
 {
     public static function visible(User $u)
     {

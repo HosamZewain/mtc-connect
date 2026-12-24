@@ -2,17 +2,21 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Company;
-use App\Models\ProfileDraft;
-use App\Models\User;
-use App\Support\CommunityStats;
-use App\Support\MemberProfile;
-use App\Support\MemberSearch;
+use App\Models\{
+    Company,
+    ProfileDraft,
+    User
+};
+use App\Support\{
+    CommunityStats,
+    MemberProfile,
+    MemberSearch
+};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-class Directory extends Controller
+class DirectoryController extends Controller
 {
     private function cards($people, $terms, ?Request $filters = null, ?MemberSearch $search = null): array
     {
@@ -43,8 +47,8 @@ class Directory extends Controller
     {
         $u = $r->user();
         $people = User::visible($u)->latest('joined_at')->latest('id')->limit(6)->get();
-        $opps = Opportunities::withAuthor(Opportunities::visible($u))->latest('published_at')->limit(4)->get();
-        $events = Events::withAttendance()->where('state', 'published')->where('ends', '>', now())->orderBy('starts')->limit(3)->get();
+        $opps = OpportunitiesController::withAuthor(OpportunitiesController::visible($u))->latest('published_at')->limit(4)->get();
+        $events = EventsController::withAttendance()->where('state', 'published')->where('ends', '>', now())->orderBy('starts')->limit(3)->get();
         $requests = DB::table('connections')->where(['recipient' => $u->id, 'state' => 'pending'])->whereIn('sender', User::visible($u)->select('id'))->latest('id')->limit(4)->get();
 
         $cards = $this->cards($people, listingTerms());
@@ -65,7 +69,7 @@ class Directory extends Controller
         $own = $viewer->is($person) && ! $memberPreview;
         $items = DB::table('listings')->where('user_id', $person->id)->when(! $own, fn ($q) => $q->where('active', true)->where('private', false))->orderBy('id')->get();
         $link = $viewer->connection($person);
-        $retry = ! $link && ! $person->is($viewer) ? Social::retryAt($viewer, $person) : null;
+        $retry = ! $link && ! $person->is($viewer) ? SocialController::retryAt($viewer, $person) : null;
 
         $attended = DB::table('rsvps')->join('events', 'events.id', '=', 'rsvps.event_id')
             ->where('rsvps.user_id', $person->id)->where('rsvps.state', 'confirmed')
@@ -74,7 +78,7 @@ class Directory extends Controller
             ->get(['events.id', 'events.title', 'events.place', 'events.starts', 'events.cover']);
 
         $terms = DB::table('terms')->where('state', 'active')->pluck('label', 'id');
-        $works = Portfolio::visible($person, $own, $link?->state === 'accepted')->get();
+        $works = PortfolioController::visible($person, $own, $link?->state === 'accepted')->get();
         $network = MemberProfile::network($viewer, $person, $memberPreview);
         // Only the approved snapshot belongs on the profile, including the owner's preview.
         $pages = $r->only(['opportunities_page', 'companies_page', 'connections_page']);
@@ -83,7 +87,7 @@ class Directory extends Controller
         }
         $network?->appends($pages);
         $columns = ['id', 'published', 'published_at'];
-        $opportunities = Opportunities::visible($viewer)->where('user_id', $person->id)->whereNotNull('published')
+        $opportunities = OpportunitiesController::visible($viewer)->where('user_id', $person->id)->whereNotNull('published')
             ->latest('published_at')->latest('id')->paginate(4, $columns, 'opportunities_page')
             ->appends($pages)->fragment('member-opportunities');
         $companies = Company::listed($viewer)->where('user_id', $person->id)

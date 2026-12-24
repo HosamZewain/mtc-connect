@@ -4,21 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Rules\PlainText;
-use App\Support\CommunityStats;
-use App\Support\PublicProfile;
+use App\Support\{CommunityStats, PublicProfile};
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\{Auth, DB, Password};
 use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
 
-class Account extends Controller
+class AccountController extends Controller
 {
     public function landing(Request $request)
     {
         if ($request->user()?->canBrowse()) {
-            return (new Directory)->home($request);
+            return (new DirectoryController)->home($request);
         }
         $site = setting('site', siteDefaults());
         $stats = CommunityStats::totals();
@@ -43,7 +40,7 @@ class Account extends Controller
 
                 return $card;
             });
-        $featuredEvents = Events::withAttendance(['title', 'starts', 'cover', 'id'])->where(['state' => 'published', 'public_preview' => true])->where('ends', '>', now())->orderBy('starts')->limit(3)->get();
+        $featuredEvents = EventsController::withAttendance(['title', 'starts', 'cover', 'id'])->where(['state' => 'published', 'public_preview' => true])->where('ends', '>', now())->orderBy('starts')->limit(3)->get();
 
         return compact('featuredMembers', 'featuredEvents');
     }
@@ -99,7 +96,7 @@ class Account extends Controller
         if (is_string($r->input('email'))) {
             $r->merge(['email' => Str::lower(trim($r->input('email')))]);
         }
-        $r->validate(['name' => ['bail', 'required', 'string', 'max:90', new PlainText], 'email' => 'bail|required|string|email|max:180|unique:users', 'birthday' => 'bail|required|string|date_format:Y-m-d|after:1900-01-01|before_or_equal:'.today()->subYearsNoOverflow(18)->toDateString(), 'agree' => 'accepted', 'password' => $li ? 'nullable' : User::NEW_PASSWORD_RULE], ['name.string' => 'اكتب اسمك في خانة واحدة.', 'email.string' => 'اكتب إيميل واحد.', 'birthday.string' => 'راجع تاريخ الميلاد.', 'birthday.before_or_equal' => 'الانضمام متاح من يوم عيد ميلادك الـ١٨.', 'email.unique' => 'الإيميل مسجل بالفعل. ادخل بحسابك الحالي أو استعد كلمة المرور.', 'password.confirmed' => 'تأكيد كلمة المرور غير متطابق.', 'password.min' => 'كلمة المرور لازم تكون ٦ أحرف على الأقل.']);
+        $r->validate(['name' => ['bail', 'required', 'string', 'max:90', new PlainText], 'email' => 'bail|required|string|email|max:180|unique:users', 'birthday' => 'bail|required|string|date_format:Y-m-d|after:1900-01-01|before_or_equal:' . today()->subYearsNoOverflow(18)->toDateString(), 'agree' => 'accepted', 'password' => $li ? 'nullable' : User::NEW_PASSWORD_RULE], ['name.string' => 'اكتب اسمك في خانة واحدة.', 'email.string' => 'اكتب إيميل واحد.', 'birthday.string' => 'راجع تاريخ الميلاد.', 'birthday.before_or_equal' => 'الانضمام متاح من يوم عيد ميلادك الـ١٨.', 'email.unique' => 'الإيميل مسجل بالفعل. ادخل بحسابك الحالي أو استعد كلمة المرور.', 'password.confirmed' => 'تأكيد كلمة المرور غير متطابق.', 'password.min' => 'كلمة المرور لازم تكون ٦ أحرف على الأقل.']);
         $u = new User(['name' => $r->name, 'email' => $r->email, 'password' => $li ? Str::random(60) : $r->password]);
         $u->birthday = $r->birthday;
         if ($li) {
@@ -122,7 +119,7 @@ class Account extends Controller
     {
         $data = $r->validate(['email' => 'required|string|email', 'password' => 'required|string']);
         $data['email'] = strtolower($data['email']);
-        ensureThat(Auth::attemptWhen($data, fn (User $user) => $user->state !== 'suspended', $r->boolean('remember')), 'بيانات الدخول غير صحيحة.');
+        ensureThat(Auth::attemptWhen($data, fn(User $user) => $user->state !== 'suspended', $r->boolean('remember')), 'بيانات الدخول غير صحيحة.');
         $r->session()->regenerate();
         $r->session()->forget('linked');
 
@@ -146,7 +143,7 @@ class Account extends Controller
         $r->validate(['email' => 'bail|required|string|email']);
         if ($r->path() === 'forgot') {
             try {
-                if (! str_ends_with(strtolower($r->email), '@mtc.invalid')) {
+                if (!str_ends_with(strtolower($r->email), '@mtc.invalid')) {
                     Password::sendResetLink(['email' => strtolower($r->email)]);
                 }
             } catch (\Throwable $error) {
@@ -176,7 +173,7 @@ class Account extends Controller
             'draft' => redirect('/profile'),
             'pending' => view('auth.pending', [
                 'skills' => DB::table('terms')->where(['kind' => 'skill', 'state' => 'active'])->orderBy('label')->get(),
-                'revision' => Profile::pendingRevision($u),
+                'revision' => ProfileController::pendingRevision($u),
             ]),
             default => view('auth.status')
         };
@@ -188,11 +185,11 @@ class Account extends Controller
         if ($r->isMethod('post')) {
             $r->validate(['action' => 'nullable|in:delete,owner,password,login_email']);
             if ($r->action === 'delete') {
-                ensureThat(! $u->super, 'مطلوب نقل مسؤولية الإدارة قبل طلب الحذف.');
+                ensureThat(!$u->super, 'مطلوب نقل مسؤولية الإدارة قبل طلب الحذف.');
                 $r->validate(['confirm' => 'accepted']);
                 DB::transaction(function () use ($u) {
                     User::lockForUpdate()->findOrFail($u->id);
-                    if (! DB::table('reports')->where(['kind' => 'delete', 'user_id' => $u->id])->whereIn('state', ['open', 'assigned'])->exists()) {
+                    if (!DB::table('reports')->where(['kind' => 'delete', 'user_id' => $u->id])->whereIn('state', ['open', 'assigned'])->exists()) {
                         DB::table('reports')->insert(['user_id' => $u->id, 'kind' => 'delete', 'target' => $u->id, 'subject' => $u->id, 'message' => 'طلب حذف الحساب', 'created_at' => now()]);
                     }
                 });
@@ -200,13 +197,13 @@ class Account extends Controller
                 return back()->with('ok', 'وصل طلب الحذف للإدارة.');
             }
             if ($r->action === 'login_email') {
-                abort_unless($u->super && $u->state === 'active' && ! str_ends_with($u->email, '@mtc.invalid'), 403);
+                abort_unless($u->super && $u->state === 'active' && !str_ends_with($u->email, '@mtc.invalid'), 403);
                 $r->merge(['email' => Str::lower(trim((string) $r->string('email')))]);
                 $r->validate(['current_password' => 'required|current_password', 'email' => 'required|email|max:180|unique:users'], [
                     'email.unique' => 'الإيميل مسجّل بالفعل. اختار إيميل جديد.',
                     'current_password.current_password' => 'كلمة المرور الحالية غير صحيحة.',
                 ]);
-                ensureThat(! str_ends_with($r->email, '@mtc.invalid'), 'استخدم بريد فعلي.');
+                ensureThat(!str_ends_with($r->email, '@mtc.invalid'), 'استخدم بريد فعلي.');
                 DB::transaction(function () use ($u, $r) {
                     $owner = User::whereKey($u->id)->where('super', true)->where('state', 'active')->lockForUpdate()->firstOrFail();
                     abort_unless($owner->email === $u->email && $owner->getAuthPassword() === $u->getAuthPassword(), 409);
@@ -228,9 +225,9 @@ class Account extends Controller
                 $r->validate([
                     'email' => 'required|email|max:180|unique:users',
                     'current_password' => 'required|current_password',
-                    'password' => User::NEW_PASSWORD_RULE.'|different:current_password',
+                    'password' => User::NEW_PASSWORD_RULE . '|different:current_password',
                 ], ['password.different' => 'اختار كلمة مرور مختلفة عن المؤقتة.']);
-                ensureThat(! str_ends_with($r->email, '@mtc.invalid'), 'استخدم بريد فعلي.');
+                ensureThat(!str_ends_with($r->email, '@mtc.invalid'), 'استخدم بريد فعلي.');
                 $u->email = $r->email;
                 $u->password = $r->password;
                 $u->email_verified_at = now();
@@ -248,8 +245,8 @@ class Account extends Controller
                 $u->setRememberToken(Str::random(60));
                 $u->save();
             } else {
-                if ($u->super && ! $r->boolean('hidden')) {
-                    ensureThat($u->whatsapp && $u->p('bio') && ! str_ends_with($u->email, '@mtc.invalid'), 'استكمل بريدك وبروفايلك الأول قبل الظهور للأعضاء.');
+                if ($u->super && !$r->boolean('hidden')) {
+                    ensureThat($u->whatsapp && $u->p('bio') && !str_ends_with($u->email, '@mtc.invalid'), 'استكمل بريدك وبروفايلك الأول قبل الظهور للأعضاء.');
                 }
                 DB::transaction(function () use ($u, $r) {
                     $owner = User::lockForUpdate()->findOrFail($u->id);
@@ -257,7 +254,7 @@ class Account extends Controller
                     if ($r->has('hide_connections')) {
                         $owner->hide_connections = $r->boolean('hide_connections');
                     }
-                    $owner->available = ! $owner->hidden && $r->boolean('available');
+                    $owner->available = !$owner->hidden && $r->boolean('available');
                     $owner->save();
                 });
                 $u->refresh();

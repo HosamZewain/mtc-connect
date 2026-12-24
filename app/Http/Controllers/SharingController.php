@@ -3,16 +3,22 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
-use App\Support\PublicProfile;
-use App\Support\ShareImage;
+use App\Support\{
+    PublicProfile,
+    ShareImage
+};
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Support\{
+    Facades\DB,
+    Str
+};
+use Illuminate\Validation\{
+    Rule,
+    ValidationException
+};
 
-final class Sharing extends Controller
+final class SharingController extends Controller
 {
     public function save(Request $r)
     {
