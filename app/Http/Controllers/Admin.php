@@ -147,7 +147,42 @@ class Admin extends Controller
             abort_unless(($reviewer && $person->state !== 'draft') || ($staff->allowed('suspend') && in_array($person->state, ['suspended', 'active'])) || ($staff->allowed('award') && $person->state === 'active') || $onReport, 403);
         }
 
-        return view('admin.member', ['person' => $person, 'terms' => DB::table('terms')->pluck('label', 'id'), 'items' => DB::table('listings')->where('user_id', $person->id)->where('private', false)->get()]);
+        $viewer = $r->user();
+        $data = [
+            'person' => $person,
+            'terms' => DB::table('terms')->pluck('label', 'id'),
+            'items' => DB::table('listings')->where('user_id', $person->id)->where('private', false)->get(),
+            'canOpen' => $viewer->sees($person),
+        ];
+        if ($viewer->super) {
+            $connected = $data['canOpen'] && $viewer->connection($person)?->state === 'accepted';
+            $audiences = $data['canOpen'] ? ['members'] : [];
+            if ($connected || $viewer->is($person)) {
+                $audiences[] = 'contacts';
+            }
+            if ($viewer->is($person)) {
+                $audiences[] = 'hidden';
+            }
+            $data += [
+                'mobile' => internationalPhone($person->whatsapp, mobileOnly: true),
+                'hasDraft' => ProfileDraft::whereKey($person->id)->exists(),
+                'links' => collect($person->p('links', []))->whereInStrict('access', $audiences),
+                'canOpenCv' => in_array($person->p('cv_access'), $audiences, true),
+                'works' => $data['canOpen'] ? Portfolio::visible($person, $viewer->is($person), $connected)->get() : collect(),
+                'connections' => DB::table('connections')->where('state', 'accepted')
+                    ->where(fn ($q) => $q->where('sender', $person->id)->orWhere('recipient', $person->id))->count(),
+                'registrations' => DB::table('rsvps')->join('events', 'events.id', '=', 'rsvps.event_id')
+                    ->where('rsvps.user_id', $person->id)->where('events.state', 'published')
+                    ->where(fn ($q) => $q->whereIn('rsvps.state', ['confirmed', 'waiting'])->orWhere('rsvps.share_reply', true))
+                    ->latest('events.starts')->get(['events.id', 'events.title', 'events.starts', 'rsvps.state']),
+                'opportunities' => Opportunities::visible($viewer)->where('user_id', $person->id)
+                    ->whereNotNull('published')->latest('published_at')->get(['id', 'published']),
+                'companies' => Company::listed($viewer)->where('user_id', $person->id)
+                    ->latest('published_at')->get(['id', 'published']),
+            ];
+        }
+
+        return response()->view('admin.member', $data)->header('Cache-Control', 'private, no-store');
     }
 
     public function membershipMode(Request $r)

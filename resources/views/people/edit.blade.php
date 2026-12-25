@@ -1,8 +1,8 @@
 @extends('layout')
 @section('title','بروفايلي')
 @push('head')
-<link rel="stylesheet" href="/assets/profile.css?v=3">
-<script src="/assets/profile.js?v=9" defer></script>
+<link rel="stylesheet" href="/assets/profile.css?v=4">
+<script src="/assets/profile.js?v=10" defer></script>
 @endpush
 @section('content')
 @php
@@ -14,7 +14,7 @@ $previous=$keys[$pos-1]??null;
 <div class="editor stack">
 <header class="spread">
 <div><h1>{{$u->state==='active'?'تعديل البروفايل':'عرّفنا بنفسك'}}</h1>
-<p class="small">{{$u->state==='active'?'تعديلاتك هتفضل خاصة بيك لحد النشر.':'المطلوب «بياناتي» و«التعاون» بس. راجع بياناتك من «النشر» وابعتها للإدارة.'}}</p></div>
+<p class="small">{{$canRepublish?'تقدر تنشر من أي خطوة أو تحفظ مسودة وتكمّل بعدين.':'المطلوب «بياناتي» و«التعاون» بس. راجع بياناتك من «النشر» وابعتها للإدارة.'}}</p></div>
 @if($draft)<span class="tag mint" id="draft-label">{{mtcIcon('circle-check')}} مسودة محفوظة</span>@else<span class="tag" id="draft-label">خطوة {{$pos+1}} من {{count($keys)}}</span>@endif
 </header>
 @if($u->state==='active')<div class="spread"><a href="/profile/work" class="textlink">{{mtcIcon('images')}} إدارة نماذج الأعمال</a><a href="/people/{{$u->id}}?preview=1" class="textlink">{{mtcIcon('eye')}} معاينة البروفايل المنشور</a></div>@endif
@@ -24,12 +24,10 @@ $previous=$keys[$pos-1]??null;
 <a href="/profile?tab={{$key}}" data-tab="{{$key}}" @if(isset($missing[$key])&&in_array($key,$data['saved'])) class="incomplete" aria-label="{{$name}} · ناقص بيانات" @endif @if($tab===$key) aria-current="step" @endif>
 {{mtcIcon(in_array($key,$data['saved'])&&!isset($missing[$key])&&$tab!==$key?'circle-check':$icon)}} <span>{{$name}}</span></a>
 @endforeach</nav>
+@include('partials.unpublished-profile', ['editing'=>true, 'reviewing'=>$tab==='review'])
 @if($tab!=='review'&&$draft)
-@if(!$missing)<a class="textlink" data-tab="review" href="/profile?tab=review">راجع المطلوب وانشر {{mtcIcon('arrow-left')}}</a>
+@if(!$missing&&!$canRepublish)<a class="textlink" data-tab="review" href="/profile?tab=review">راجع المطلوب وانشر {{mtcIcon('arrow-left')}}</a>
 @elseif(isset($missing[$tab])&&in_array($tab,$data['saved']))<small class="pending-note">المسودة محفوظة، وقبل النشر {{implode(' · ',$missing[$tab])}}</small>@endif
-@endif
-@if($draft && $u->state==='active' && ($p['cv']??null)!==$u->p('cv',null))
-<div class="notice">تعديل الـCV لسه في المسودة. النشر هيطبّق كل تعديلات البروفايل.</div>
 @endif
 @if($tab==='review')
 @include('people.review')
@@ -42,14 +40,14 @@ $previous=$keys[$pos-1]??null;
 <div class="spread"><h2>بياناتك الأساسية</h2><small class="muted">* مطلوب عند النشر</small></div>
 <div class="grid two">
 <label>الاسم *<input name="name" maxlength="90" autocomplete="name" dir="auto" value="{{old('name',$data['name'])}}"></label>
-<label>المسمى الوظيفي<input name="role" maxlength="90" dir="auto" value="{{old('role',$p['role']??'')}}" placeholder="CTO, Founder, CEO…" list="roles"></label>
+<label>المسمى الوظيفي *<input name="role" autocomplete="organization-title" maxlength="90" dir="auto" value="{{old('role',$p['role']??'')}}" placeholder="CTO, Founder, CEO…" list="roles"></label>
 <datalist id="roles">@foreach(['CTO','CEO','COO','CFO','Founder','Co-Founder','VP of Engineering','Engineering Manager','Product Manager','Software Engineer','Marketing Director'] as $role)<option value="{{$role}}"></option>@endforeach</datalist>
 </div>
 <label>نبذة قصيرة عنك *<textarea name="bio" maxlength="900" rows="3" dir="auto" placeholder="بتشتغل في إيه وإيه أكتر حاجة عندك خبرة فيها؟">{{old('bio',$p['bio']??'')}}</textarea></label>
 <div class="grid two">
 <label>المدينة<input name="city" maxlength="90" value="{{old('city',$p['city']??'')}}"></label>
 <div>
-<label>رقم WhatsApp *<input dir="ltr" autocomplete="tel" type="tel" inputmode="tel" placeholder="01XXXXXXXXX" name="whatsapp" value="{{old('whatsapp',$data['whatsapp'])}}" aria-describedby="phone-info" @error('whatsapp') aria-invalid="true" autofocus @enderror></label>
+<label>رقم الموبايل (WhatsApp) *<input dir="ltr" autocomplete="tel" type="tel" inputmode="tel" placeholder="01XXXXXXXXX" name="whatsapp" value="{{old('whatsapp',$data['whatsapp'])}}" aria-describedby="phone-info" @error('whatsapp') aria-invalid="true" autofocus @enderror></label>
 <small id="phone-info" class="muted">@error('whatsapp')<b class="field-error">{{$message}}</b>@else هنضيف كود مصر <bdi dir="ltr">+20</bdi> تلقائيًا. لو الرقم من دولة تانية، ابدأ بـ <bdi dir="ltr">+</bdi> أو <bdi dir="ltr">00</bdi>. @enderror</small>
 </div></div>
 <label>إيميل التواصل<input dir="ltr" type="email" name="contact" maxlength="150" placeholder="{{$u->email}}" value="{{old('contact',$p['contact']??'')}}"></label>
@@ -89,7 +87,7 @@ $previous=$keys[$pos-1]??null;
 <input type="file" aria-label="{{$txt}}" name="{{$f}}" accept="{{$f==='cv'?'application/pdf':'image/png,image/jpeg,image/webp'}}">
 @if($f==='cv')
 <a data-selected-cv hidden target="_blank" rel="noopener">معاينة الـCV المختار قبل الحفظ</a>
-<small>حفظ الملف بيعدّل المسودة بس. عشان يظهر التعديل على البروفايل، كمّل لخطوة «النشر».</small>
+@if(!$canRepublish)<small>حفظ الملف بيعدّل المسودة بس. عشان يظهر التعديل على البروفايل، كمّل لخطوة «النشر».</small>@endif
 <label>مين يشوف الـCV؟<select name="cv_access">@foreach(config('mtc.audience') as $k=>$v)<option value="{{$k}}" @selected(old('cv_access',$p['cv_access']??'hidden')===$k)>{{$v}}</option>@endforeach</select></label>@endif
 </div>@endforeach
 @elseif($tab==='links')
@@ -98,9 +96,17 @@ $previous=$keys[$pos-1]??null;
 <template id="links-tpl">@include('partials.link',['i'=>'__INDEX__','it'=>[]])</template>
 <button type="button" data-add="links" class="soft">{{mtcIcon('plus')}} أضف رابط</button>
 @endif
+@if($canRepublish)
+<small class="muted" id="publish-help">«حفظ ومتابعة» و«حفظ وخروج» بيحفظوا مسودة بس. {{ $u->hidden ? 'تحديث البروفايل هيطبّق كل التعديلات وهيفضل مخفي.' : 'النشر هيطبّق كل التعديلات المحفوظة مع تعديل الخطوة دي.' }}</small>
+@endif
 <div class="editor-actions">
-<button name="goto" value="{{$next}}">حفظ ومتابعة {{mtcIcon('arrow-left')}}</button>
+<button @class(['outline'=>$canRepublish]) name="goto" value="{{$next}}">حفظ ومتابعة {{mtcIcon('arrow-left')}}</button>
 <button class="plain" name="goto" value="exit">حفظ وخروج</button>
+@if($canRepublish)
+<button type="submit" class="publish-changes" name="publish_changes" value="1" formaction="/profile/publish" aria-describedby="publish-help">
+    {{mtcIcon('send')}} {{$u->hidden?'حفظ التعديلات مع إبقاء البروفايل مخفي':'حفظ ونشر التعديلات'}}
+</button>
+@endif
 </div>
 </form>
 @if($tab==='experience' && $me->state==='active')

@@ -4,7 +4,7 @@
 .admission h3 svg{color:var(--blue)}
 .admission p,.bulk-hint,.member-visit,.member-desc,.member-data small{color:var(--muted);font-size:13px}
 .admission-choice{display:flex;gap:9px;flex:1 1 235px;max-width:290px}
-.members-list.panel{padding:0}
+.members-list.panel{padding:0;container-type:inline-size}
 .member-filters{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;padding:18px}
 .member-filters label{flex:1 1 137px;min-width:0;font-size:13px}
 .member-filters label:first-child{flex:2 1 225px}
@@ -25,9 +25,19 @@
 .members-table th,.members-table td{text-align:start;padding:13px 8px;border-top:1px solid var(--line);vertical-align:middle}
 .members-table th{padding-block:10px;font-size:13px;color:#425777;background:#f9fbfe}
 .members-table th.pick,.members-table td.pick{width:44px;text-align:center}
-.members-table th:nth-last-child(3){width:18%}
-.members-table th:nth-last-child(2){width:25%}
+.members-table th.member-phone{width:154px}
+.members-table th.member-years{width:106px}
+.members-table th.member-views{width:138px}
+.members-table th.member-state{width:110px}
+.members-table th.member-visit{width:164px}
 .members-table th:last-child{width:96px}
+.members-table :is(.member-views,.member-years){text-align:center}
+.member-phone,.member-years,.member-views{font-variant-numeric:tabular-nums;font-weight:700}
+.member-phone a{display:inline-block;padding-block:5px}
+.members-table .muted{font-size:13px;font-weight:500}
+.member-label{display:none}
+.view-total{display:inline-flex;align-items:center;gap:6px}
+.view-total svg{width:16px;height:16px;color:var(--muted)}
 .members-table :is(th,td):first-child:not(.pick){padding-inline-start:18px}
 .members-table tbody tr:last-child td:first-child{border-bottom-right-radius:18px}
 .members-table tbody tr:last-child td:last-child{border-bottom-left-radius:18px}
@@ -45,21 +55,31 @@
 .member-state .state-suspended,.member-state .state-rejected{background:#ffe9ed;color:#a01d36}
 .member-open a.btn{padding:7px 11px;font-size:13px;gap:6px;min-height:36px}
 .member-open svg{width:16px;height:16px}
-@media(max-width:720px),(min-width:801px) and (max-width:940px){
+@media(max-width:720px){
     .admission.panel,.member-filters,.bulk-tools{padding:14px}
     .admission-choice{max-width:none}
     .member-filters label:first-child{flex-basis:100%}
     .member-filters label{flex-basis:calc(50% - 8px)}
     .member-filters button{flex:1}
+}
+@container (max-width:980px){
     .members-table,.members-table thead,.members-table tbody{display:block}
-    .members-table th:nth-last-child(2){display:none}
-    .members-table th:nth-last-child(3){width:auto}
+    .members-table th:is(.member-phone,.member-years,.member-views,.member-visit){display:none}
+    .members-table th.member-state{width:auto}
     .members-table th:last-child{width:70px}
     .members-table th.pick,.members-table td.pick{width:34px}
     .members-table th,.members-table td{padding-inline:4px}
-    .members-table tr{display:grid;grid-template-columns:minmax(0,1fr) 22% 70px}
-    .members-table tr:has(.pick){grid-template-columns:34px minmax(0,1fr) 22% 70px}
+    .members-table tr{display:grid;grid-template-columns:minmax(0,1fr) max(78px,22%) 74px}
+    .members-table tr:has(.pick){grid-template-columns:34px minmax(0,1fr) max(78px,22%) 74px}
+    .members-table td{min-width:0}
+    .members-table td:is(.member-phone,.member-years,.member-views){grid-row:2;border:0;padding-block:0 8px;font-size:13px}
+    .members-table td.member-phone{grid-column:1/3;padding-inline-start:12px}
+    .members-table td.member-years{grid-column:3}
+    .members-table td.member-views{grid-column:4}
+    .member-label{display:block;font-size:11px;font-weight:550;color:var(--muted)}
+    .member-phone a{padding-block:0}
     .members-table td.member-visit{grid-column:1/-1;grid-row:2;padding:0 12px 10px;border:0;font-size:12px}
+    .members-table tr:has(.member-phone) td.member-visit{grid-row:3}
     .member-visit span{display:inline;margin-inline-end:5px}
     .member-data a{font-size:14px}
     .member-desc,.member-data small,.member-state .tag{font-size:12px}

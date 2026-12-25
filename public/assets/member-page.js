@@ -1,4 +1,25 @@
 (()=>{
+ const opener=document.querySelector('[data-profile-share]');
+ const dialog=document.getElementById('profile-share');
+ if(!opener||!dialog?.showModal)return;
+ const open=()=>{
+  if(!dialog.open)dialog.showModal();
+ };
+ opener.addEventListener('click',event=>{
+  if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+  event.preventDefault();
+  open();
+ });
+ dialog.querySelector('[data-close-share]').addEventListener('click',()=>dialog.close());
+ dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()});
+ dialog.addEventListener('close',()=>{
+  if(location.hash==='#profile-share')history.replaceState(history.state,'',location.pathname+location.search);
+  opener.focus({preventScroll:true});
+ });
+ if(location.hash==='#profile-share'||dialog.hasAttribute('data-reopen'))open();
+})();
+
+(()=>{
  const form=document.getElementById('connect');
  if(!form || typeof HTMLDialogElement==='undefined')return;
  const dialog=document.createElement('dialog');

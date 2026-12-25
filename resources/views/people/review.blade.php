@@ -45,7 +45,7 @@ $visibleLinks=collect($p['links']??[])->filter(fn($l)=>filled($l['url'])&&$l['ac
 <label class="check"><input type="checkbox" name="available" value="1" @checked($u->available)>متاح لاستقبال طلبات تواصل</label>
 @endif
 <div class="editor-actions">
-<button name="visibility" value="visible" @disabled(count($missing))>{{mtcIcon('send')}} {{$u->state!=='active'?($automatic?'تفعيل العضوية ونشر البروفايل':'إرسال للمراجعة والنشر'):($u->hidden?'نشر وإظهار البروفايل':'نشر البروفايل')}}</button>
+<button name="visibility" value="visible" @disabled(count($missing))>{{mtcIcon('send')}} {{$u->state!=='active'?($automatic?'تفعيل العضوية ونشر البروفايل':'إرسال للمراجعة والنشر'):($u->hidden?'نشر وإظهار البروفايل':($canRepublish?'حفظ ونشر التعديلات':'نشر البروفايل'))}}</button>
 @if($u->state==='active'&&$u->hidden)<button class="outline" name="visibility" value="hidden" @disabled(count($missing))>تحديث مع إبقاء البروفايل مخفي</button>@endif
 <a href="{{$exit}}" class="textlink">الخروج بدون نشر</a></div>
 </form>

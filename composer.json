@@ -2,7 +2,7 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "mansoura-tech-community/mtc-connect",
     "type": "project",
-    "description": "Arabic community directory, collaboration tools and meetup registration for Mansoura Tech Community.",
+    "description": "Arabic community directory, collaboration tools and meetup registration for Delta Tech Community.",
     "keywords": [
         "laravel",
         "community",

@@ -12,6 +12,7 @@
 .editor-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;border-top:1px solid var(--line);padding-top:16px}
 .editor-actions .plain,.editor-actions .textlink{margin-inline-start:auto}
 .editor-actions button{min-height:44px}
+.editor-form .publish-changes{order:-1;grid-column:1/-1}
 .editor .entry{background:#f8fbff}
 .editor .entry .danger{font-size:13px;align-self:flex-start}
 .editor .entry textarea{min-height:96px}
@@ -59,6 +60,7 @@
 .editor .entry .spread{gap:9px}
 .editor-form .editor-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .editor-form .editor-actions button{font-size:13px;padding:8px 3px;white-space:nowrap;min-width:0}
+.editor-form .editor-actions .publish-changes{white-space:normal;font-size:15px;padding-inline:10px}
 .editor-form .editor-actions svg{display:none}
 .editor-form label input,.editor-form label textarea,.editor-form label select{font-size:16px!important}
 .editor-form .entry label input[type=checkbox]{width:18px}

@@ -2,7 +2,7 @@
 
 [Development](development.md) · [Testing](testing.md) · [Maintainers](maintainers.md)
 
-MTC Connect is a server-rendered Laravel application. Browser requests enter through [public/index.php](../public/index.php). [Web routes](../routes/web.php) attach middleware, controllers enforce resource-level decisions, and Blade renders Arabic pages. The client scripts progressively enhance forms, dialogs, sharing, uploads and push notifications.
+DTC Connect is a server-rendered Laravel application. Browser requests enter through [public/index.php](../public/index.php). [Web routes](../routes/web.php) attach middleware, controllers enforce resource-level decisions, and Blade renders Arabic pages. The client scripts progressively enhance forms, dialogs, sharing, uploads and push notifications.
 
 ## Follow a request
 
@@ -49,7 +49,7 @@ An account in `draft` and a row in `profile_drafts` describe different things. A
 
 | Viewer | Access |
 | --- | --- |
-| Guest | Public site content, deliberately published meetup previews and opt-in public profile fields |
+| Guest | Public site content, all published events including venues, details, sanitized covers and confirmed totals and opt-in public profile fields |
 | Draft, pending or revision requested | Directory summaries, company and opportunity browsing, meetup details and RSVP. Profile editing follows the account state. |
 | Active member | Eligible member profiles and community interactions subject to visibility, blocks, audience and ownership checks |
 | Moderator | Individual capabilities granted by the owner. Registration management does not grant access to the attendance contact export. |
@@ -62,6 +62,7 @@ An account in `draft` and a row in `profile_drafts` describe different things. A
 
 - [Profile](../app/Http/Controllers/Profile.php) verifies each revision before replacing saved data. Keep uploads private and discard staged files if a stale revision is rejected.
 - [Directory](../app/Http/Controllers/Directory.php) and [MemberSearch](../app/Support/MemberSearch.php) apply visibility and search rules. Fold Arabic variants consistently and exclude private or paused listings.
+- Home pages sample up to six members per visit. Guest samples require explicit public homepage consent. The directory shows 24 members per page, newest membership first by default. A text query defaults to relevance across names, titles, tags, location, bio and eligible listings. Explicit sorting overrides that default. Activity uses the latest recorded visit. Random directory pages carry a shared seed in pagination links.
 - [PublicProfile](../app/Support/PublicProfile.php) builds an explicit set of selected fields. A member's full record, CV, private needs and draft data must stay out of public pages, metadata and sitemaps. Public sharing and search indexing are separate choices.
 - [Social](../app/Http/Controllers/Social.php) handles connection decisions, blocks and reports. The accepted relationship affects contact visibility. Evaluate blocks in both directions.
 
@@ -69,7 +70,7 @@ An account in `draft` and a row in `profile_drafts` describe different things. A
 
 Companies and opportunities have pending and published representations. Reviews can approve an edit, request revisions or reject it. Readers should continue to see the approved version while a replacement is under review.
 
-[Events](../app/Http/Controllers/Events.php) allows one RSVP per user and event. Only `confirmed` counts toward capacity and the contact export. `maybe`, `declined` and `waiting` are distinct. If capacity opens before the start, promotion respects queue order. A past meetup on a profile reflects a confirmation retained through the end of the event. It is not a physical check-in.
+[Events](../app/Http/Controllers/Events.php) allows one RSVP per user and event. Only `confirmed` counts toward capacity and the contact export. `maybe`, `declined` and `waiting` are distinct. The homepage preview flag controls featuring only. Guests cannot RSVP or see names. Signed-in viewers with event access can RSVP, switch between response totals and see confirmed names. Registration requires a job title and a mobile number, including after LinkedIn sign-in. Existing accounts can fill missing fields on the event page before confirming or joining the queue. They can also update an existing reservation without losing their place. Declining, changing to maybe and cancelling remain available without those fields. Only active members see profile links and the names on new maybe or declined replies submitted with the visibility notice. Earlier private replies count toward totals only. The waiting list requires registration management permission. If capacity opens before the start, promotion respects queue order. A past meetup on a profile reflects a confirmation retained through the end of the event. It is not a physical check-in.
 
 [EventAttendance](../app/Http/Controllers/EventAttendance.php) restricts the contact table and download to the active owner. A contact email takes precedence over the account email. Missing phone numbers and job titles remain empty in the workbook. [AttendanceWorkbook](../app/Support/AttendanceWorkbook.php) writes text cells, preserving phone prefixes. Keep downloads private, uncached and audited.
 

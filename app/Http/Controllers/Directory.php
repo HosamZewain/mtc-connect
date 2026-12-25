@@ -8,12 +8,34 @@ use App\Models\User;
 use App\Support\CommunityStats;
 use App\Support\MemberProfile;
 use App\Support\MemberSearch;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class Directory extends Controller
 {
+    private const SORTS = [
+        'newest' => 'الأحدث انضمامًا',
+        'active' => 'الأكثر نشاطًا',
+        'experience' => 'الأكثر خبرة',
+        'views' => 'الأكثر مشاهدة',
+        'name' => 'الترتيب الأبجدي',
+        'random' => 'ترتيب عشوائي',
+    ];
+
+    public static function homeMembers(Builder $eligible)
+    {
+        $people = $eligible->inRandomOrder()->limit(6)->get();
+        // Small public pools can return exactly the same order on consecutive visits.
+        if ($people->count() > 1 && $people->modelKeys() === session('home_member_order')) {
+            $people->push($people->shift());
+        }
+        session(['home_member_order' => $people->modelKeys()]);
+
+        return $people;
+    }
+
     private function cards($people, $terms, ?Request $filters = null, ?MemberSearch $search = null): array
     {
         $ids = $people->pluck('id');
@@ -42,7 +64,7 @@ class Directory extends Controller
     public function home(Request $r)
     {
         $u = $r->user();
-        $people = User::visible($u)->latest('joined_at')->latest('id')->limit(6)->get();
+        $people = self::homeMembers(User::visible($u));
         $opps = Opportunities::withAuthor(Opportunities::visible($u))->latest('published_at')->limit(4)->get();
         $events = Events::withAttendance()->where('state', 'published')->where('ends', '>', now())->orderBy('starts')->limit(3)->get();
         $requests = DB::table('connections')->where(['recipient' => $u->id, 'state' => 'pending'])->whereIn('sender', User::visible($u)->select('id'))->latest('id')->limit(4)->get();
@@ -54,7 +76,9 @@ class Directory extends Controller
         $site = setting('site', siteDefaults());
         $stats = CommunityStats::totals();
 
-        return response()->view('welcome', compact('people', 'opps', 'events', 'requests', 'cards', 'rsvps', 'senders', 'site', 'stats'))->header('Cache-Control', 'private, no-store');
+        $pendingSections = ProfileDraft::pendingSections($u);
+
+        return response()->view('welcome', compact('pendingSections', 'people', 'opps', 'events', 'requests', 'cards', 'rsvps', 'senders', 'site', 'stats'))->header('Cache-Control', 'private, no-store');
     }
 
     public function show(Request $r, User $person)
@@ -90,12 +114,9 @@ class Directory extends Controller
             ->latest('published_at')->latest('id')->paginate(4, $columns, 'companies_page')
             ->appends($pages)->fragment('member-companies');
 
-        $cvChanged = false;
-        if ($own && ($draft = ProfileDraft::find($person->id))) {
-            $cvChanged = ($draft->payload['profile']['cv'] ?? null) !== $person->p('cv', null);
-        }
+        $pendingSections = $own ? ProfileDraft::pendingSections($person) : [];
 
-        return view('people.show', compact('cvChanged', 'attended', 'person', 'link', 'retry', 'items', 'terms', 'works', 'own', 'memberPreview', 'network', 'opportunities', 'companies'));
+        return view('people.show', compact('pendingSections', 'attended', 'person', 'link', 'retry', 'items', 'terms', 'works', 'own', 'memberPreview', 'network', 'opportunities', 'companies'));
     }
 
     public function file(Request $r, User $person, string $slot)
@@ -146,7 +167,44 @@ class Directory extends Controller
         }
         $search = new MemberSearch($r->input('q'));
         $candidates = $search->filter($q, $ls, $terms, $r->input('city'));
-        $people = $q->orderBy('name')->orderBy('id')->paginate(12)->withQueryString();
+        $sorts = self::SORTS;
+        if ($r->filled('q')) {
+            $sorts = ['relevance' => 'الأكثر تطابقًا'] + $sorts;
+        }
+        $sort = $r->input('sort');
+        if (! is_string($sort) || ! isset($sorts[$sort])) {
+            $sort = $r->filled('q') ? 'relevance' : 'newest';
+        }
+        $seed = null;
+        switch ($sort) {
+            case 'relevance':
+                $search->rank($q, $ls, $terms);
+                break;
+            case 'newest':
+                $q->latest('joined_at')->latest('id');
+                break;
+            case 'active':
+                $q->latest('last_visit_at');
+                break;
+            case 'experience':
+                $q->orderByRaw("CAST(json_extract(profile, '$.years') AS INTEGER) DESC");
+                break;
+            case 'views':
+                $q->orderByDesc('profile_views');
+                break;
+            case 'random':
+                // Keep a shuffle stable across pages without persisting the result set.
+                $seed = $r->query('seed');
+                if (! is_string($seed) || ! preg_match('/^[a-f0-9]{16}$/D', $seed)) {
+                    $seed = bin2hex(random_bytes(8));
+                }
+                DB::connection()->getReadPdo()->sqliteCreateFunction('mtc_shuffle',
+                    static fn ($id, $seed) => hash('xxh64', $seed.':'.$id), 2);
+                $q->orderByRaw('mtc_shuffle(users.id, ?)', [$seed]);
+                break;
+        }
+        $people = $q->orderBy('name')->orderBy('id')->paginate(24)
+            ->appends($r->except(['page', 'seed', 'sort']))->appends(['sort' => $sort, 'seed' => $seed]);
         $suggestions = $people->total() === 0 && $r->filled('q') ? $search->suggestions($candidates, $terms) : [];
         $cards = $this->cards($people, $terms, $r, $search);
         $filters = [];
@@ -166,7 +224,7 @@ class Directory extends Controller
             }
         }
 
-        return view('people.index', compact('people', 'terms', 'cards', 'filters', 'suggestions'));
+        return view('people.index', compact('people', 'terms', 'cards', 'filters', 'suggestions', 'sorts', 'sort'));
     }
 
     public function suggest(Request $r)

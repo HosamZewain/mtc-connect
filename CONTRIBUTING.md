@@ -1,6 +1,6 @@
-# Contributing to MTC Connect
+# Contributing to DTC Connect
 
-Welcome to the Mansoura Tech Community codebase. A small, reproducible bug report, a clearer Arabic label, or a focused regression test can be a good first contribution.
+Welcome to the Delta Tech Community codebase. A small, reproducible bug report, a clearer Arabic label, or a focused regression test can be a good first contribution.
 
 ## Before you start
 

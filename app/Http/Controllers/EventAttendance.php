@@ -63,7 +63,7 @@ final class EventAttendance extends Controller
 
         return response($file, 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Content-Disposition' => 'attachment; filename="MTC-event-'.$event->id.'-attendance-'.now()->format('Y-m-d').'.xlsx"',
+            'Content-Disposition' => 'attachment; filename="DTC-event-'.$event->id.'-attendance-'.now()->format('Y-m-d').'.xlsx"',
             'Cache-Control' => 'private, no-store',
             'X-Robots-Tag' => 'noindex, nofollow',
         ]);

@@ -20,6 +20,9 @@ final class Sharing extends Controller
         try {
             DB::transaction(function () use ($r) {
                 $owner = User::where('state', 'active')->lockForUpdate()->findOrFail($r->user()->id);
+                if ($r->boolean('from_profile')) {
+                    ensureThat($r->boolean('enabled') && ! $owner->shareUrl(), 'إعدادات المشاركة اتغيّرت. راجع الرابط الحالي.');
+                }
                 if (! $r->boolean('enabled')) {
                     $owner->share_fields = null;
                     $owner->share_indexed = false;
@@ -46,6 +49,10 @@ final class Sharing extends Controller
 
         $r->user()->refresh();
 
+        if ($r->boolean('from_profile')) {
+            return redirect('/people/'.$r->user()->id.'#profile-share')->with('ok', 'تم تفعيل رابط البروفايل العام.');
+        }
+
         return redirect('/settings#sharing')->with('ok', $r->boolean('enabled') ? 'اتحفظت إعدادات المشاركة العامة.' : 'اتقفلت المشاركة العامة.');
     }
 
@@ -62,9 +69,9 @@ final class Sharing extends Controller
         $owner = $this->owner($slug);
         $profile = PublicProfile::data($owner);
         $shareUrl = url('/u/'.$slug);
-        $title = implode(' · ', array_filter([$profile['name'] ?? 'عضو في مجتمع المنصورة للتكنولوجيا', $profile['role'] ?? null]));
-        $summary = Str::limit(Str::squish($profile['bio'] ?? 'تعرّف على عضو في مجتمع المنصورة للتكنولوجيا والأعمال على MTC Connect.'), 170);
-        $image = $profile['card'] ?? url('/assets/share-community.jpg');
+        $title = implode(' · ', array_filter([$profile['name'] ?? 'عضو في مجتمع الدلتا للتكنولوجيا', $profile['role'] ?? null]));
+        $summary = Str::limit(Str::squish($profile['bio'] ?? 'تعرّف على عضو في مجتمع الدلتا للتكنولوجيا والأعمال على DTC Connect.'), 170);
+        $image = $profile['card'] ?? url('/assets/share-community.jpg?v=dtc1');
         $indexed = $owner->share_indexed;
 
         return response()->view('people.public', compact('profile', 'shareUrl', 'title', 'summary', 'image', 'indexed'))
@@ -89,6 +96,8 @@ final class Sharing extends Controller
     {
         $slugs = User::where(['state' => 'active', 'hidden' => false, 'share_indexed' => true])->whereNotNull('share_fields')->whereNotNull('share_slug')->pluck('share_slug');
 
-        return response()->view('sitemap', compact('slugs'))->header('Content-Type', 'application/xml; charset=utf-8')->header('Cache-Control', 'no-store');
+        $eventIds = DB::table('events')->where('state', 'published')->orderBy('id')->pluck('id');
+
+        return response()->view('sitemap', compact('slugs', 'eventIds'))->header('Content-Type', 'application/xml; charset=utf-8')->header('Cache-Control', 'no-store');
     }
 }

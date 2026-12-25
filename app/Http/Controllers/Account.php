@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Rules\PlainText;
 use App\Support\CommunityStats;
+use App\Support\MemberBasics;
 use App\Support\PublicProfile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -28,7 +29,8 @@ class Account extends Controller
 
     public static function featured(): array
     {
-        $featuredMembers = User::where(['state' => 'active', 'hidden' => false, 'share_featured' => true])->whereNotNull('share_fields')->whereNotNull('share_slug')->latest('joined_at')->limit(6)->get()
+        $featuredMembers = Directory::homeMembers(User::where(['state' => 'active', 'hidden' => false, 'share_featured' => true])
+            ->whereNotNull('share_fields')->whereNotNull('share_slug'))
             ->map(function (User $owner) {
                 $card = ['url' => $owner->shareUrl()];
                 if (in_array('name', $owner->share_fields, true)) {
@@ -43,7 +45,7 @@ class Account extends Controller
 
                 return $card;
             });
-        $featuredEvents = Events::withAttendance(['title', 'starts', 'cover', 'id'])->where(['state' => 'published', 'public_preview' => true])->where('ends', '>', now())->orderBy('starts')->limit(3)->get();
+        $featuredEvents = Events::withAttendance(['title', 'starts', 'cover', 'id', 'capacity', 'view_count'])->where(['state' => 'published', 'public_preview' => true])->where('ends', '>', now())->orderBy('starts')->limit(3)->get();
 
         return compact('featuredMembers', 'featuredEvents');
     }
@@ -60,6 +62,14 @@ class Account extends Controller
     {
         if (auth()->check()) {
             return redirect('/status');
+        }
+
+        if ($r->is('login', 'register') && $r->filled('event')) {
+            $id = $r->query('event');
+            if (is_string($id) && preg_match('/^[1-9][0-9]{0,17}$/D', $id)
+                && DB::table('events')->where(['id' => $id, 'state' => 'published'])->exists()) {
+                $r->session()->put('url.intended', '/events/'.$id);
+            }
         }
 
         return view('auth.form', ['mode' => $r->path(), 'li' => session('linked')]);
@@ -84,7 +94,7 @@ class Account extends Controller
             Auth::login($u);
             $r->session()->regenerate();
 
-            return redirect('/status');
+            return redirect()->intended('/status');
         }
         $pic = (string) $p->getAvatar();
         session(['linked' => ['id' => $p->getId(), 'name' => $p->getName(), 'email' => $p->getEmail(), 'verified' => ($p->user['email_verified'] ?? false) === true, 'picture' => preg_match('~^https://[a-z0-9.-]+\.licdn\.com/~i', $pic) ? $pic : null]]);
@@ -99,12 +109,28 @@ class Account extends Controller
         if (is_string($r->input('email'))) {
             $r->merge(['email' => Str::lower(trim($r->input('email')))]);
         }
-        $r->validate(['name' => ['bail', 'required', 'string', 'max:90', new PlainText], 'email' => 'bail|required|string|email|max:180|unique:users', 'birthday' => 'bail|required|string|date_format:Y-m-d|after:1900-01-01|before_or_equal:'.today()->subYearsNoOverflow(18)->toDateString(), 'agree' => 'accepted', 'password' => $li ? 'nullable' : User::NEW_PASSWORD_RULE], ['name.string' => 'اكتب اسمك في خانة واحدة.', 'email.string' => 'اكتب إيميل واحد.', 'birthday.string' => 'راجع تاريخ الميلاد.', 'birthday.before_or_equal' => 'الانضمام متاح من يوم عيد ميلادك الـ١٨.', 'email.unique' => 'الإيميل مسجل بالفعل. ادخل بحسابك الحالي أو استعد كلمة المرور.', 'password.confirmed' => 'تأكيد كلمة المرور غير متطابق.', 'password.min' => 'كلمة المرور لازم تكون ٦ أحرف على الأقل.']);
+        $r->validate(MemberBasics::rules() + [
+            'name' => ['bail', 'required', 'string', 'max:90', new PlainText],
+            'email' => 'bail|required|string|email|max:180|unique:users',
+            'birthday' => 'bail|required|string|date_format:Y-m-d|after:1900-01-01|before_or_equal:'.today()->subYearsNoOverflow(18)->toDateString(),
+            'agree' => 'accepted',
+            'password' => $li ? 'nullable' : User::NEW_PASSWORD_RULE,
+        ], MemberBasics::MESSAGES + [
+            'name.string' => 'اكتب اسمك في خانة واحدة.',
+            'email.string' => 'اكتب إيميل واحد.',
+            'birthday.string' => 'راجع تاريخ الميلاد.',
+            'birthday.before_or_equal' => 'الانضمام متاح من يوم عيد ميلادك الـ١٨.',
+            'email.unique' => 'الإيميل مسجل بالفعل. ادخل بحسابك الحالي أو استعد كلمة المرور.',
+            'password.confirmed' => 'تأكيد كلمة المرور غير متطابق.',
+            'password.min' => 'كلمة المرور لازم تكون ٦ أحرف على الأقل.',
+        ]);
         $u = new User(['name' => $r->name, 'email' => $r->email, 'password' => $li ? Str::random(60) : $r->password]);
         $u->birthday = $r->birthday;
+        $u->whatsapp = internationalPhone($r->whatsapp, mobileOnly: true);
+        $u->profile = ['role' => $r->role];
         if ($li) {
             $u->linkedin_id = $li['id'];
-            $u->profile = ['li_picture' => $r->boolean('use_picture') ? $li['picture'] : null];
+            $u->profile = $u->profile + ['li_picture' => $r->boolean('use_picture') ? $li['picture'] : null];
             if ($li['verified'] && strtolower($li['email'] ?? '') === $r->email) {
                 $u->email_verified_at = now();
             }
@@ -112,8 +138,13 @@ class Account extends Controller
         $u->save();
         $u->refresh();
         session()->forget('linked');
-        Auth::login($u);
+        Auth::login($u, $r->boolean('remember'));
         $r->session()->regenerate();
+
+        $intended = $r->session()->get('url.intended');
+        if (is_string($intended) && preg_match('~^/events/[1-9][0-9]{0,17}$~D', $intended)) {
+            return redirect()->intended('/');
+        }
 
         return redirect('/');
     }
@@ -127,6 +158,18 @@ class Account extends Controller
         $r->session()->forget('linked');
 
         return redirect()->intended($r->user()->state === 'draft' ? '/' : '/status');
+    }
+
+    public function resume(Request $r)
+    {
+        abort_unless($r->ajax(), 404);
+        // Resolve the remember cookie first, since restoring the session rotates its CSRF token.
+        $viewer = $r->user();
+
+        return response()->json([
+            'viewer' => (string) $viewer?->getAuthIdentifier(),
+            'csrf' => $r->session()->token(),
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function logout(Request $r)

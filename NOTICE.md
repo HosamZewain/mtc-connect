@@ -1,6 +1,6 @@
 # Project rights and third-party notices
 
-The project owner has not selected a public software license for the original MTC Connect code, documentation or branding. This repository does not grant a general license to reuse, redistribute or commercialize those materials. The Composer value `proprietary` records that decision. This does not change the rights provided by GitHub's terms or by third-party licenses.
+The project owner has not selected a public software license for the original DTC Connect code, documentation or branding. This repository does not grant a general license to reuse, redistribute or commercialize those materials. The Composer value `proprietary` records that decision. This does not change the rights provided by GitHub's terms or by third-party licenses.
 
 The community welcomes proposed contributions through [pull requests](CONTRIBUTING.md). Submit only work you have the right to contribute. Discuss any licensing or attribution requirements with the maintainer before submitting third-party material.
 

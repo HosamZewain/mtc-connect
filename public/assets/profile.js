@@ -54,7 +54,7 @@
  form.addEventListener('click',e=>{if(e.target.closest('[data-remove],[data-add]'))mark()},true);
  form.addEventListener('submit',e=>{
   if(submitting){e.preventDefault();return}
-  submitting=true;badge.textContent='جاري الحفظ…';
+  submitting=true;badge.textContent=e.submitter?.name==='publish_changes'?'جاري تطبيق التعديلات…':'جاري الحفظ…';
  });
  window.addEventListener('beforeunload',e=>{
   if(dirty&&!submitting){e.preventDefault();e.returnValue=''}

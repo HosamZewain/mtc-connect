@@ -21,6 +21,26 @@
 .member-posts .resource small time{white-space:nowrap}
 .member-posts .resource .company-mark{width:48px;height:48px;background:var(--soft);border-radius:10px;display:grid;place-items:center;flex:none}
 .member-page .name-row h1{font-size:clamp(24px,2.7vw,31px)}
+.member-page .name-and-share{flex-wrap:nowrap;gap:10px;max-width:100%;min-width:0}
+.name-and-share h1{min-width:0;overflow-wrap:anywhere}
+.member-page .profile-share-trigger,#profile-share [data-close-share]{flex:none;width:44px;height:44px;min-height:44px;border-radius:50%;padding:0}
+.profile-share-trigger svg{width:21px;height:21px}
+body:has(#profile-share[open]){overflow:hidden}
+#profile-share{padding:0;border:0;width:min(510px,94vw);border-radius:20px;max-height:88vh;max-height:88dvh;color:var(--ink);box-shadow:0 24px 90px #0a214645;overscroll-behavior:contain}
+#profile-share::backdrop{background:#0513338f;backdrop-filter:blur(3px)}
+#profile-share>.stack{padding:clamp(16px,4vw,24px);gap:14px}
+#profile-share h2{font-size:20px;flex:1}
+#profile-share>.stack>.spread{background:white;position:sticky;top:0;z-index:1;padding-block:5px}
+#profile-options{border:0;box-shadow:none;padding:0}
+#profile-share .profile-url{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#f7faff;overflow-wrap:anywhere;margin-bottom:12px}
+#profile-share .profile-url svg{flex:none}
+#profile-share .share-box button{flex:1 1 max-content}
+#profile-share .share-other{margin-top:18px}
+#profile-share .share-other a{flex:1 1 115px;display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--line);border-radius:12px;gap:6px;font-size:14px;font-weight:700}
+#profile-share .share-other a:hover{background:var(--soft)}
+#profile-share .share-other a:nth-child(2){color:var(--mint)}
+#profile-share .share-other svg{width:18px;height:18px}
+#profile-share .textlink{border-top:1px solid var(--line);padding-top:14px}
 .member-page .owner-tools{font-size:14px;color:var(--muted)}
 .member-page .common-interests{color:#006b61;font-size:14px;font-weight:650}
 .common-interests bdi{background:#e1faf4;border-radius:6px;padding:1px 7px}

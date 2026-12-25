@@ -39,7 +39,7 @@ class CommunityTest extends TestCase
 
     private function user(array $args = []): User
     {
-        return User::factory()->create($args + ['state' => 'active', 'birthday' => '1994-04-27', 'whatsapp' => '+201010000000', 'hidden' => false, 'available' => true, 'joined_at' => now()])->refresh();
+        return User::factory()->create($args + ['state' => 'active', 'profile' => ['role' => 'Designer'], 'birthday' => '1994-04-27', 'whatsapp' => '+201010000000', 'hidden' => false, 'available' => true, 'joined_at' => now()])->refresh();
     }
 
     private function admin()
@@ -107,7 +107,7 @@ class CommunityTest extends TestCase
         foreach (['/', '/login', '/forgot', '/register', '/reset/example'] as $path) {
             $this->get($path)->assertOk();
         }
-        foreach (['/people', '/profile', '/admin', '/events/2', '/opportunities', '/home', '/files/1/cv'] as $path) {
+        foreach (['/people', '/profile', '/admin', '/opportunities', '/home', '/files/1/cv'] as $path) {
             $this->get($path)->assertRedirect('/login');
         }
         $person = $this->user();
@@ -121,12 +121,75 @@ class CommunityTest extends TestCase
         }
     }
 
+    public function test_registration_requires_mobile_and_title_even_after_linkedin()
+    {
+        $this->get('/login')->assertDontSee('name="whatsapp"', false)->assertDontSee('name="role"', false);
+        $this->get('/register')->assertSee('name="whatsapp" required', false)->assertSee('name="role" required', false);
+        $input = ['name' => 'Example', 'agree' => 1, 'email' => 'new@example.test', 'birthday' => '1992-05-10'];
+        $pass = Str::random(20);
+        $this->post('/register', $input + ['password' => $pass, 'password_confirmation' => $pass])
+            ->assertSessionHasErrors(['role', 'whatsapp']);
+        $this->withSession(['linked' => ['id' => 'example-id', 'email' => $input['email'], 'picture' => 'https://media.licdn.com/example', 'verified' => true]]);
+        $this->post('/register', $input)->assertSessionHasErrors(['role', 'whatsapp']);
+        $this->post('/register', $input + ['role' => '<b>Role</b>', 'whatsapp' => '0101'])->assertSessionHasErrors(['role', 'whatsapp']);
+        $this->post('/register', $input + ['role' => '   ', 'whatsapp' => '+442079460018'])->assertSessionHasErrors(['role', 'whatsapp']);
+        $this->assertDatabaseCount('users', 0);
+        $this->post('/register', $input + ['role' => 'طالب', 'whatsapp' => '٠١٠١٢٣٤٥٦٧٨', 'use_picture' => 1])->assertSessionHasNoErrors()->assertRedirect('/');
+        $user = User::firstOrFail();
+        $this->assertSame('طالب', $user->p('role'));
+        $this->assertSame('https://media.licdn.com/example', $user->p('li_picture'));
+        $this->assertSame('+201012345678', $user->whatsapp);
+        $this->assertNotSame($user->whatsapp, $user->getRawOriginal('whatsapp'));
+        $this->get('/profile?tab=basics')->assertSee('value="طالب"', false)->assertSee('value="+201012345678"', false);
+        $this->tab('basics', ['role' => '', 'bio' => 'Demo']);
+        $this->tab('collaboration', ['items' => [['side' => 'need', 'description' => 'Demo']]]);
+        $this->publish(['consent' => 1])->assertSessionHasErrors('form');
+        $this->assertSame('طالب', $user->refresh()->p('role'));
+    }
+
+    public function test_legacy_members_complete_only_missing_details_before_confirming_or_waiting()
+    {
+        $admin = $this->admin();
+        DB::table('events')->insert(['title' => 'Demo', 'state' => 'published', 'capacity' => 1, 'author' => $admin->id,
+            'place' => 'City', 'description' => 'Test', 'starts' => now()->addDay(), 'ends' => now()->addDays(2)]);
+        $url = '/events/1/rsvp';
+        $member = $this->user(['state' => 'draft', 'profile' => null, 'whatsapp' => null]);
+        $this->actingAs($member)->get('/events/1')->assertSee('name="whatsapp"', false)->assertSee('name="role"', false);
+        $this->tab('basics', ['bio' => 'Unpublished draft']);
+        $this->post($url, ['action' => 'join'])->assertSessionHasErrors(['role', 'whatsapp']);
+        $this->post($url, ['action' => 'wait', 'whatsapp' => '0101', 'role' => 'Analyst'])->assertSessionHasErrors('whatsapp');
+        $this->assertDatabaseCount('rsvps', 0);
+        $this->post($url, ['action' => 'join', 'role' => 'Analyst', 'whatsapp' => '201012345678'])->assertSessionHasNoErrors();
+        $this->assertSame('draft', $member->refresh()->state);
+        $this->assertSame('', $member->p('bio'));
+        $this->assertSame('Analyst', $member->p('role'));
+        $this->assertSame('+201012345678', $member->whatsapp);
+        $this->get('/profile?tab=basics')->assertSee('Unpublished draft')->assertSee('Analyst')->assertSee('+201012345678');
+        $this->get('/events/1')->assertDontSee('name="whatsapp"', false);
+        $other = $this->user(['profile' => ['role' => 'Existing'], 'whatsapp' => null]);
+        $this->actingAs($other)->get('/events/1')->assertDontSee('name="role"', false)->assertSee('name="whatsapp"', false);
+        $this->post($url, ['action' => 'wait'])->assertSessionHasErrors('whatsapp');
+        $this->post($url, ['action' => 'wait', 'role' => 'Ignored', 'whatsapp' => '+12025550102'])->assertSessionHasNoErrors();
+        $this->assertSame('Existing', $other->refresh()->p('role'));
+        $this->assertDatabaseHas('rsvps', ['user_id' => $other->id, 'state' => 'waiting']);
+        $member->forceFill(['profile' => null, 'whatsapp' => null])->save();
+        $this->actingAs($member)->get('/events/1')->assertSee('حفظ بياناتي');
+        $this->post($url, ['action' => 'complete', 'whatsapp' => '1012345678', 'role' => 'Tester'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('rsvps', ['user_id' => $member->id, 'state' => 'confirmed']);
+        $this->assertDatabaseHas('rsvps', ['user_id' => $other->id, 'state' => 'waiting']);
+        $this->get('/profile?tab=basics')->assertSee('Analyst');
+        $this->actingAs($admin)->get('/admin/events/1/attendance')->assertSee('Tester')->assertSee('+201012345678');
+        $other->forceFill(['whatsapp' => null])->save();
+        $this->actingAs($other)->post($url, ['action' => 'leave'])->assertSessionHasNoErrors();
+        $this->assertDatabaseMissing('rsvps', ['user_id' => $other->id]);
+    }
+
     public function test_registration_birthday_email_and_review()
     {
         Notification::fake();
         $date = today()->subYearsNoOverflow(18);
         $password = bin2hex(random_bytes(12));
-        $input = ['agree' => 1, 'email' => 'member@example.org', 'name' => 'سمر', 'password' => $password, 'password_confirmation' => $password];
+        $input = ['agree' => 1, 'email' => 'member@example.org', 'role' => 'Designer', 'whatsapp' => '01012345678', 'name' => 'سمر', 'password' => $password, 'password_confirmation' => $password];
         $this->post('/register', $input + ['birthday' => $date->copy()->addDay()->toDateString()])->assertSessionHasErrors('birthday');
         $this->post('/register', $input + ['birthday' => $date->toDateString()])->assertRedirect('/');
         $user = User::firstOrFail();
@@ -168,7 +231,7 @@ class CommunityTest extends TestCase
         $this->post('/logout');
         $this->get('/')->assertOk()->assertSee('القبول تلقائي')->assertDontSee('الإدارة بتراجع كل طلب');
         $this->get('/register')->assertOk()->assertSee('هتتفعل تلقائيًا')->assertDontSee('بعد مراجعة الإدارة');
-        $this->post('/register', ['birthday' => '1990-02-01', 'agree' => 1, 'email' => 'automember@example.org', 'name' => 'أحمد', 'password' => 'sample77', 'password_confirmation' => 'sample77'])->assertRedirect('/');
+        $this->post('/register', ['birthday' => '1990-02-01', 'role' => 'Designer', 'whatsapp' => '01012345678', 'agree' => 1, 'email' => 'automember@example.org', 'name' => 'أحمد', 'password' => 'sample77', 'password_confirmation' => 'sample77'])->assertRedirect('/');
         $person = User::whereEmail('automember@example.org')->firstOrFail();
         $this->assertSame('draft', $person->state);
         $this->get('/people')->assertOk();
@@ -270,7 +333,7 @@ class CommunityTest extends TestCase
 
     public function test_browsing_before_publication_is_read_only_except_rsvp()
     {
-        $owner = $this->user(['name' => 'Profile Owner', 'profile' => ['contact' => 'personal@example.org', 'links' => [['access' => 'members', 'label' => 'Website', 'url' => 'https://protected.example.org']]]]);
+        $owner = $this->user(['name' => 'Profile Owner', 'profile' => ['role' => 'Engineer', 'contact' => 'personal@example.org', 'links' => [['access' => 'members', 'label' => 'Website', 'url' => 'https://protected.example.org']]]]);
         $hidden = $this->user(['hidden' => true, 'name' => 'Hidden Member']);
         $opportunity = ['kind' => 'توظيف', 'payment' => 'paid', 'title' => 'Open Position', 'description' => 'Published opportunity'];
         $company = ['name' => 'Community Company', 'specialties' => ['Development'], 'links' => []];
@@ -302,7 +365,7 @@ class CommunityTest extends TestCase
                 $this->post($path)->assertRedirect('/status');
             }
             $this->get('/events/2')->assertNotFound();
-            $this->get('/events/1')->assertOk()->assertSee('هحضر')->assertDontSee($owner->name);
+            $this->get('/events/1')->assertOk()->assertSee('هحضر')->assertSee($owner->name)->assertDontSee('href="/people/'.$owner->id.'"', false);
             $this->post('/events/1/rsvp', ['action' => 'leave', 'remove' => $owner->id])->assertForbidden();
             foreach (['maybe' => 'maybe', 'declined' => 'declined', 'join' => 'confirmed'] as $action => $expected) {
                 $this->post('/events/1/rsvp', compact('action'))->assertSessionHasNoErrors()->assertRedirect();
@@ -435,7 +498,7 @@ class CommunityTest extends TestCase
         $admin = $this->admin();
         $member = $this->user(['name' => 'أحمد عادل', 'profile' => ['role' => '=Example & Co', 'contact' => 'work@example.test']]);
         $staff = $this->user(['permissions' => ['rsvp', 'editEvent']]);
-        $draft = $this->user(['name' => 'No phone', 'state' => 'draft', 'whatsapp' => null]);
+        $draft = $this->user(['name' => 'No phone', 'state' => 'draft', 'profile' => null, 'whatsapp' => null]);
         $base = ['state' => 'published', 'author' => $admin->id, 'place' => 'Mansoura', 'description' => 'Demo', 'starts' => now()->addDay(), 'ends' => now()->addDays(2)];
         $id = DB::table('events')->insertGetId(['title' => 'Community Event'] + $base);
         $other = DB::table('events')->insertGetId(['title' => 'Different Event'] + $base);
@@ -488,6 +551,61 @@ class CommunityTest extends TestCase
         $this->post($url.'/download')->assertNotFound();
     }
 
+    public function test_event_pages_are_public_but_the_roster_and_actions_require_an_account()
+    {
+        $person = $this->user(['name' => 'Private Attendee']);
+        $event = ['place' => 'Visible Venue', 'author' => $person->id, 'description' => 'A public description', 'capacity' => 150,
+            'starts' => now()->addDay(), 'ends' => now()->addDays(2), 'cover' => 'events/test.png', 'public_preview' => false];
+        Storage::disk('local')->put('events/test.png', file_get_contents(public_path('assets/icon-192.png')));
+        foreach (['published', 'draft', 'cancelled'] as $state) {
+            DB::table('events')->insert($event + ['title' => 'Event '.$state, 'state' => $state]);
+        }
+        DB::table('rsvps')->insert(['event_id' => 1, 'user_id' => $person->id, 'state' => 'confirmed']);
+        $this->get('/')->assertSee('href="/events"', false)->assertDontSee('Event published');
+        $this->get('/events')->assertOk()->assertSee('Event published')->assertSee('Visible Venue')->assertDontSee($person->name)
+            ->assertDontSee('Event draft')->assertDontSee('Event cancelled');
+        $this->get('/sitemap.xml')->assertSee('/events/1')->assertDontSee('/events/2')->assertDontSee('/events/3');
+        foreach ([2, 3, 99] as $id) {
+            $this->get('/events/'.$id)->assertNotFound();
+            $this->get('/events/'.$id.'/cover')->assertNotFound();
+        }
+        if (extension_loaded('gd')) {
+            $this->get('/events/1/cover')->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        }
+        foreach (['', '?attendee=Private&attending=1', '?reply=maybe', '?reply=declined&queue=1'] as $query) {
+            $guest = $this->get('/events/1'.$query)->assertOk()->assertSee('Visible Venue')->assertSee('A public description')
+                ->assertSeeText('الحد الأقصى للحضور · 150')
+                ->assertSee('data-share-url="'.url('/events/1').'"', false)->assertSee('data-share-title="Event published"', false)
+                ->assertSeeText('Share')->assertSeeText('Copy Link')->assertDontSeeText('Share Profile')
+                ->assertSee('https://wa.me/?text='.rawurlencode(url('/events/1')).'"', false)
+                ->assertSee('https://www.facebook.com/sharer/sharer.php?u='.rawurlencode(url('/events/1')).'"', false)
+                ->assertSeeTextInOrder(['1 أكّدوا الحضور', '0 يمكن يحضروا', '0 قائمة الانتظار'])
+                ->assertSee('/login?event=1')->assertSee('/register?event=1')
+                ->assertDontSee($person->name)->assertDontSee($person->email)->assertDontSee('event-person')
+                ->assertDontSee('reply-tabs')->assertDontSee('/rsvp')->assertDontSee('name="attendee"', false)
+                ->assertViewMissing('attendees')->assertViewMissing('waiting')->assertViewMissing('profiles');
+            $this->assertTrue($guest->headers->hasCacheControlDirective('no-store'));
+        }
+        foreach (['join', 'maybe', 'declined', 'wait', 'leave'] as $action) {
+            $this->post('/events/1/rsvp', compact('action'))->assertRedirect('/login');
+        }
+        $this->get('/admin/events/1/attendance')->assertRedirect('/login');
+        $this->post('/admin/events/1/attendance/download')->assertRedirect('/login');
+        $this->assertDatabaseCount('rsvps', 1);
+        $this->get('/register?event=1')->assertOk();
+        $password = Str::random(20);
+        $this->post('/register', ['email' => 'guest@example.test', 'role' => 'Designer', 'whatsapp' => '01012345678', 'name' => 'New Registrant', 'agree' => 1,
+            'birthday' => '1991-01-20', 'password' => $password, 'password_confirmation' => $password])->assertRedirect('/events/1');
+        $this->assertDatabaseCount('rsvps', 1);
+        $this->get('/events/1')->assertSee($person->name)->assertDontSee('href="/people/'.$person->id.'"', false);
+        $this->get('/events/1?attendee=Private&attending=1')->assertSee('data-share-url="'.url('/events/1').'"', false);
+        $this->post('/events/1/rsvp', ['action' => 'join'])->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('rsvps', 2);
+        $this->post('/logout');
+        $this->get('/login?event=1')->assertOk();
+        $this->post('/login', ['email' => 'guest@example.test', 'password' => $password])->assertRedirect('/events/1');
+    }
+
     public function test_event_cards_count_only_confirmations_and_roster_is_bounded()
     {
         $admin = $this->admin();
@@ -496,9 +614,18 @@ class CommunityTest extends TestCase
             $person = $this->user(['name' => 'Attendee No '.$i]);
             DB::table('rsvps')->insert(['event_id' => 1, 'user_id' => $person->id, 'state' => $reply]);
         }
-        $this->get('/')->assertSee('أكّدوا الحضور · 10')->assertDontSee('Attendee No');
-        $this->actingAs($admin)->get('/home')->assertSee('أكّدوا الحضور · 10');
-        $this->get('/events')->assertSee('أكّدوا الحضور · 10');
+        foreach (['/', '/events'] as $path) {
+            $this->get($path)->assertSee('أكّدوا الحضور · 10')->assertDontSee('أكّدوا الحضور · 10 من');
+        }
+        DB::table('events')->where('id', 1)->update(['capacity' => 100]);
+        $this->get('/events/1?queue=1')->assertSeeTextInOrder(['10 أكّدوا الحضور', '1 يمكن يحضروا', '1 قائمة الانتظار'])
+            ->assertDontSee('Attendee No')->assertViewMissing('waiting')
+            ->assertViewHas('counts', fn ($counts) => ! $counts->has('declined'));
+        foreach (['/', '/events'] as $path) {
+            $this->get($path)->assertSee('أكّدوا الحضور · 10 من 100')->assertDontSee('Attendee No');
+        }
+        $this->actingAs($admin)->get('/home')->assertSee('أكّدوا الحضور · 10 من 100');
+        $this->get('/events')->assertSee('أكّدوا الحضور · 10 من 100');
         $first = $this->get('/events/1')->assertSee('event-roster')->assertSee('Attendee No 9')->assertDontSee('Attendee No 0');
         $this->assertCount(8, $first->viewData('attendees'));
         $visible = User::whereName('Attendee No 9')->firstOrFail();
@@ -509,7 +636,40 @@ class CommunityTest extends TestCase
         $this->get('/events/1')->assertDontSee('/files/'.$visible->id.'/picture')->assertDontSee('href="/people/'.$visible->id.'"', false);
         $this->get('/events/1?attending=2')->assertSee('Attendee No 0');
         $this->get('/events/1?attendee=No+0')->assertSee('Attendee No 0')->assertDontSee('Attendee No 9');
-        $this->actingAs($this->user(['state' => 'draft']))->get('/events/1?attendee=No+0')->assertDontSee('Attendee No')->assertSee('أكّدوا الحضور · 10');
+        $this->actingAs($this->user(['state' => 'draft']))->get('/events/1?attendee=No+0')->assertSee('Attendee No 0')->assertDontSee('Attendee No 9');
+    }
+
+    public function test_response_tabs_show_shared_replies_and_protect_previous_private_answers()
+    {
+        $owner = $this->admin();
+        $member = $this->user();
+        $person = $this->user(['name' => 'Demo Responder']);
+        $private = $this->user(['name' => 'Earlier Reply']);
+        $draft = $this->user(['state' => 'draft']);
+        DB::table('events')->insert(['title' => 'Meetup', 'state' => 'published', 'author' => $owner->id,
+            'place' => 'Mansoura', 'description' => 'Demo', 'starts' => now()->addDay(), 'ends' => now()->addDays(2)]);
+        DB::table('rsvps')->insert(['event_id' => 1, 'user_id' => $private->id, 'state' => 'maybe']);
+
+        $this->actingAs($person)->get('/events/1')->assertSee('name="share_reply"', false);
+        $this->post('/events/1/rsvp', ['action' => 'maybe', 'share_reply' => '1'])->assertSessionHasNoErrors();
+        $this->actingAs($member)->get('/events/1')->assertSeeInOrder(['أكّدوا الحضور', 'يمكن يحضروا', 'مش هيحضروا'])
+            ->assertViewHas('reply', 'confirmed')->assertDontSee($person->name);
+        $this->get('/events/1?reply=maybe')->assertViewHas('counts', fn ($counts) => $counts['maybe'] === 2)
+            ->assertSee($person->name)->assertDontSee($private->name)->assertDontSee('name="remove"', false);
+        $this->get('/events/1?reply=maybe&attendee=Earlier')->assertSee('مفيش أسماء مطابقة.')->assertDontSee($private->name);
+        $this->get('/events/1?reply=declined')->assertDontSee($person->name)->assertSee('مفيش اعتذارات');
+        $this->getJson('/events/1?reply=waiting')->assertUnprocessable();
+        $this->actingAs($draft)->get('/events/1?reply=maybe')->assertSee('reply-maybe')->assertDontSee($person->name)
+            ->assertViewHas('counts', fn ($counts) => $counts['maybe'] === 2);
+        $this->actingAs($owner)->get('/events/1?reply=maybe')->assertSee('name="remove"', false)->assertDontSee($private->name);
+
+        $this->actingAs($private)->get('/events/1')->assertSee('ردّك السابق لسه خاص');
+        $this->post('/events/1/rsvp', ['action' => 'maybe', 'share_reply' => '1'])->assertSessionHasNoErrors();
+        $this->actingAs($person)->post('/events/1/rsvp', ['action' => 'declined', 'share_reply' => '1'])->assertSessionHasNoErrors();
+        $this->actingAs($member)->get('/events/1?reply=maybe')->assertSee($private->name)->assertDontSee($person->name);
+        $this->get('/events/1?reply=declined')->assertSee($person->name)->assertViewHas('confirmedCount', 0);
+        $this->actingAs($person)->post('/events/1/rsvp', ['action' => 'declined'])->assertSessionHasNoErrors();
+        $this->actingAs($member)->get('/events/1?reply=declined')->assertDontSee($person->name);
     }
 
     public function test_meetup_rsvp_and_optional_capacity()
@@ -520,7 +680,7 @@ class CommunityTest extends TestCase
         $admin = $this->admin();
         $v = ['title' => 'لقاء خاص بالمنصورة', 'description' => 'جلسات تعريفية', 'place' => 'المنصورة', 'starts' => now()->addDay()->toDateTimeString(), 'ends' => now()->addDays(2)->toDateTimeString()];
         $this->actingAs($admin)->post('/admin/events/edit', $v)->assertRedirect('/events/1');
-        $this->get('/events/1')->assertSee('نشر للأعضاء');
+        $this->get('/events/1')->assertSee('نشر للجميع');
         $this->get('/admin/events/edit/1')->assertOk();
         $this->actingAs($a)->get('/events/1')->assertNotFound();
         $this->actingAs($admin)->post('/admin/events/1/decide', ['action' => 'publish'])->assertRedirect('/admin/events');
@@ -535,13 +695,16 @@ class CommunityTest extends TestCase
         $this->get('/events')->assertSee('هتحضر')->assertDontSee('الانتظار');
         $this->get('/home')->assertSee('هتحضر');
         $this->actingAs($b)->get('/events')->assertDontSee('هتحضر');
-        $this->actingAs($b)->get('/events/1')->assertSee($a->name)->assertDontSee($a->email)->assertSee('هحضر');
+        $this->actingAs($b)->get('/events/1')->assertSee($a->name)->assertDontSee($a->email)->assertSee('هحضر')
+            ->assertDontSeeText('الحد الأقصى للحضور');
         $this->actingAs($admin)->post('/admin/events/edit/1', $v + ['capacity' => 1])->assertRedirect();
+        $this->actingAs($b)->get('/events/1')->assertSeeText('الحد الأقصى للحضور · 1')->assertSeeText('انضم للانتظار');
         foreach ([$b, $c] as $p) {
             $this->actingAs($p)->post('/events/1/rsvp', ['action' => 'wait'])->assertSessionHasNoErrors();
         }
-        $this->actingAs($a)->get('/events/1')->assertDontSee($b->name);
+        $this->actingAs($a)->get('/events/1')->assertDontSee($b->name)->assertSeeText('2 قائمة الانتظار');
         $this->post('/events/1/rsvp', ['action' => 'leave']);
+        $this->get('/events/1')->assertSeeText('1 قائمة الانتظار');
         $this->get('/events')->assertDontSee('هتحضر');
         $this->assertDatabaseHas('rsvps', ['user_id' => $b->id, 'state' => 'confirmed']);
         $this->assertDatabaseHas('rsvps', ['user_id' => $c->id, 'state' => 'waiting']);
@@ -695,7 +858,7 @@ class CommunityTest extends TestCase
         $this->get('/reset/example')->assertSee('minlength="6"', false);
         $five = ['password' => '12345', 'password_confirmation' => '12345'];
         $six = ['password' => '123456', 'password_confirmation' => '123456'];
-        $reg = ['agree' => 1, 'email' => 'join@example.test', 'name' => 'سمر', 'birthday' => '1990-01-01'];
+        $reg = ['agree' => 1, 'email' => 'join@example.test', 'role' => 'Designer', 'whatsapp' => '01012345678', 'name' => 'سمر', 'birthday' => '1990-01-01'];
         $this->post('/register', $reg + $five)->assertSessionHasErrors('password');
         $this->post('/register', $reg + $six)->assertSessionHasNoErrors()->assertRedirect('/');
         $member = User::firstOrFail();
@@ -718,7 +881,7 @@ class CommunityTest extends TestCase
         $this->assertDatabaseCount('users', 0);
         config(['mtc.registration' => true]);
         $password = bin2hex(random_bytes(12));
-        $this->post('/register', ['agree' => 1, 'email' => 'join@example.test', 'name' => 'سمر', 'password' => $password, 'password_confirmation' => $password, 'birthday' => '1990-01-01'])->assertRedirect('/');
+        $this->post('/register', ['agree' => 1, 'email' => 'join@example.test', 'role' => 'Designer', 'whatsapp' => '01012345678', 'name' => 'سمر', 'password' => $password, 'password_confirmation' => $password, 'birthday' => '1990-01-01'])->assertRedirect('/');
         $this->get('/verify/1/fake')->assertRedirect('/profile');
         $this->post('/verify')->assertStatus(405);
         $this->get('/people')->assertOk();
@@ -768,7 +931,7 @@ class CommunityTest extends TestCase
 
     public function test_executive_terms_search_optional_selection_and_version_checks()
     {
-        $a = $this->user(['profile' => ['bio' => 'Tech Leader']]);
+        $a = $this->user(['profile' => ['role' => 'CTO', 'bio' => 'Tech Leader']]);
         $b = $this->user();
         $this->actingAs($a);
         $revision = $this->get('/profile?tab=experience')->assertSee('Engineering Management')->assertSee('Executive Leadership')->assertSee('Technology Strategy')->viewData('revision');
@@ -830,7 +993,7 @@ class CommunityTest extends TestCase
 
     public function test_private_draft_files_and_replacement()
     {
-        $u = $this->user(['profile' => ['cv' => 'people/1/old.pdf', 'cv_access' => 'members', 'bio' => 'Preview member']]);
+        $u = $this->user(['profile' => ['cv' => 'people/1/old.pdf', 'cv_access' => 'members', 'role' => 'CTO', 'bio' => 'Preview member']]);
         $b = $this->user();
         Storage::disk('local')->put('people/1/old.pdf', 'old');
         $this->actingAs($u);
@@ -976,6 +1139,32 @@ class CommunityTest extends TestCase
         $this->post('/connect/'.$b->id, $msg)->assertSessionHasNoErrors();
     }
 
+    public function test_bell_shows_only_my_latest_five_without_marking_any_as_read()
+    {
+        $member = $this->user(['state' => 'pending']);
+        $other = $this->user();
+        $url = '/alerts?recent=1';
+        $xhr = ['X-Requested-With' => 'XMLHttpRequest'];
+        $this->get($url, $xhr)->assertRedirect('/login');
+        $this->actingAs($member)->get('/status')->assertSee('class="alert-menu"', false)->assertSee('عرض كل الإشعارات');
+        $this->get($url, $xhr)->assertOk()->assertSee('لسه مفيش إشعارات.');
+        foreach (range(1, 7) as $n) {
+            inform($member->id, 'Notice '.$n, '/status', '<b>Preview</b>');
+        }
+        DB::table('alerts')->where('id', 6)->update(['seen' => now()]);
+        inform($other->id, 'Other account');
+        $recent = $this->get($url, $xhr)->assertOk()->assertSee('data-recent-alerts="6"', false)
+            ->assertSeeInOrder(['Notice 7', 'Notice 6', 'Notice 5', 'Notice 4', 'Notice 3'])
+            ->assertSee('/alerts/7/open')->assertSee('<b>Preview</b>')->assertDontSee('<b>Preview</b>', false)
+            ->assertDontSee('Notice 2')->assertDontSee('Other account')->assertDontSee('تحديد الكل كمقروء');
+        $this->assertTrue($recent->headers->hasCacheControlDirective('no-store'));
+        $this->assertSame(6, DB::table('alerts')->where('user_id', $member->id)->whereNull('seen')->count());
+        $this->get('/alerts')->assertSee('تحديد الكل كمقروء')->assertSee('Notice 1');
+        $this->post('/alerts/7/open')->assertRedirect('/status');
+        $this->get($url, $xhr)->assertSee('data-recent-alerts="5"', false);
+        $this->actingAs($this->user(['state' => 'suspended']))->get($url, $xhr)->assertRedirect('/status');
+    }
+
     public function test_open_one_notification_and_keep_other_accounts_and_unread_items_unchanged()
     {
         $a = $this->user();
@@ -1002,7 +1191,7 @@ class CommunityTest extends TestCase
 
     public function test_preset_and_custom_links_preserve_privacy_across_drafts_and_publish()
     {
-        $a = $this->user(['profile' => ['bio' => 'خبرة في التدريب', 'links' => [
+        $a = $this->user(['profile' => ['role' => 'CTO', 'bio' => 'خبرة في التدريب', 'links' => [
             ['label' => 'linkedin', 'url' => 'https://linkedin.com/in/example', 'access' => 'members'],
             ['label' => 'My Portfolio', 'url' => 'https://portfolio.example.test', 'access' => 'contacts'],
         ]]]);
@@ -1112,7 +1301,7 @@ class CommunityTest extends TestCase
         $disk->put('people/1/test.png', $bytes);
         $disk->put('people/1/cover.png', $bytes);
         $disk->put('people/1/test.pdf', "%PDF-1.4\n%%EOF");
-        $owner = $this->user(['profile' => ['picture' => 'people/1/test.png', 'cover' => 'people/1/cover.png', 'cv' => 'people/1/test.pdf', 'cv_access' => 'members', 'bio' => 'Published']]);
+        $owner = $this->user(['profile' => ['picture' => 'people/1/test.png', 'cover' => 'people/1/cover.png', 'cv' => 'people/1/test.pdf', 'cv_access' => 'members', 'role' => 'CTO', 'bio' => 'Published']]);
         $viewer = $this->user();
         $this->actingAs($owner);
         $this->withCookie(config('session.cookie'), session()->getId());
@@ -1192,7 +1381,7 @@ class CommunityTest extends TestCase
     {
         $page = $this->get('/?utm_source=test')->assertOk()->assertSee('property="og:title"', false)->assertSee('application/ld+json')->assertSee('summary_large_image')->assertSee('assets/share-community.jpg')->assertSee('rel="canonical" href="'.url('/').'"', false);
         $this->assertSame([1200, 630], array_slice(getimagesize(public_path('assets/share-community.jpg')), 0, 2));
-        $this->get('/sitemap.xml')->assertOk()->assertSee('/register')->assertDontSee('/login')->assertDontSee('/people')->assertDontSee('/events');
+        $this->get('/sitemap.xml')->assertOk()->assertSee('/register')->assertDontSee('/login')->assertDontSee('/people')->assertSee('/events');
         $this->get('/login')->assertSee('noindex, nofollow');
         $this->get('/register')->assertSee('og:image');
     }
@@ -1262,7 +1451,7 @@ class CommunityTest extends TestCase
         if (extension_loaded('gd')) {
             $this->get('/meetups/1/cover')->assertOk()->assertHeader('Content-Type', 'image/jpeg');
         }
-        $this->get('/events/1')->assertRedirect('/login');
+        $this->get('/events/1')->assertOk()->assertSee($v['place'])->assertSee($v['description'])->assertDontSee('name="share_reply"', false);
         $this->actingAs($a)->post('/events/1/rsvp', ['action' => 'maybe'])->assertSessionHasNoErrors();
         $this->get('/events')->assertSee('يمكن أحضر');
         $this->get('/events/1')->assertSee('answer-confirmed')->assertSee('answer-maybe')->assertSee('answer-declined')
@@ -1362,7 +1551,7 @@ class CommunityTest extends TestCase
         $device = (object) ['id' => 1, 'payload' => encrypt(json_encode($payload))];
         $transport = new MockHandler([new Response(201), new Response(410)]);
         $sender = new DevicePush(new Client(['handler' => $transport]));
-        $this->assertTrue($sender->send($device, ['title' => 'MTC Connect', 'body' => 'اختبار الإشعارات']));
+        $this->assertTrue($sender->send($device, ['title' => 'DTC Connect', 'body' => 'اختبار الإشعارات']));
         $this->assertSame('aes128gcm', $transport->getLastRequest()->getHeaderLine('Content-Encoding'));
         $this->assertTrue($transport->getLastRequest()->hasHeader('Authorization'));
         $this->assertFalse($sender->send($device, ['test' => (string) Str::uuid()]));

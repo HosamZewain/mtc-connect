@@ -31,16 +31,6 @@ class Profile extends Controller
 
     private const EDITABLE = ['draft', 'revise', 'active'];
 
-    private function snapshot(User $user): array
-    {
-        $items = DB::table('listings')->where('user_id', $user->id)->orderBy('id')->get()->map(fn ($row) => [
-            'side' => $row->side, 'kind' => $row->kind, 'description' => $row->description, 'payment' => $row->payment,
-            'private' => (bool) $row->private, 'paused' => ! $row->active,
-        ])->all();
-
-        return ['name' => $user->name, 'whatsapp' => $user->whatsapp, 'profile' => $user->profile ?? [], 'items' => $items, 'saved' => [], 'tab' => 'basics'];
-    }
-
     private function version(?ProfileDraft $draft, array $snapshot): string
     {
         return $draft?->revision ?? hash_hmac('sha256', json_encode($snapshot, JSON_THROW_ON_ERROR), config('app.key'));
@@ -52,10 +42,13 @@ class Profile extends Controller
         if (blank($data['name'])) {
             $problems['basics'][] = 'اكتب اسمك';
         }
+        if (blank($data['profile']['role'] ?? null)) {
+            $problems['basics'][] = 'اكتب المسمى الوظيفي';
+        }
         if (blank($data['profile']['bio'] ?? null)) {
             $problems['basics'][] = 'اكتب نبذة قصيرة عنك';
         }
-        if (! internationalPhone($data['whatsapp'])) {
+        if (! internationalPhone($data['whatsapp'], mobileOnly: true)) {
             $problems['basics'][] = 'أضف رقم WhatsApp صحيح';
         }
         if (! collect($data['items'])->contains(fn ($item) => filled($item['description'] ?? null))) {
@@ -78,7 +71,7 @@ class Profile extends Controller
             return redirect('/status');
         }
         $draft = ProfileDraft::find($u->id);
-        $data = $draft?->payload ?? $this->snapshot($u);
+        $data = $draft?->payload ?? ProfileDraft::snapshot($u);
         $revision = $this->version($draft, $data);
         $tabs = self::TABS;
         $tab = (string) $r->string('tab', $data['tab']);
@@ -88,7 +81,10 @@ class Profile extends Controller
         $p = $data['profile'];
         $exit = $u->state === 'active' ? '/home' : '/';
 
-        return view('people.edit', compact('u', 'draft', 'data', 'revision', 'tabs', 'tab', 'terms', 'missing', 'p', 'exit'));
+        $canRepublish = ProfileDraft::canRepublish($u);
+        $pendingSections = $draft ? ProfileDraft::pendingSections($u, $data) : [];
+
+        return view('people.edit', compact('canRepublish', 'pendingSections', 'u', 'draft', 'data', 'revision', 'tabs', 'tab', 'terms', 'missing', 'p', 'exit'));
     }
 
     public function file(Request $r, string $slot)
@@ -183,9 +179,14 @@ class Profile extends Controller
 
     public function save(Request $r)
     {
+        return $this->saveStep($r, false);
+    }
+
+    private function saveStep(Request $r, bool $publish)
+    {
         abort_unless(in_array($r->user()->state, self::EDITABLE, true), 403);
         // A member may still have the old single-page editor open. Import it privately.
-        $legacy = ! $r->has('tab') && $r->has(['name', 'cv_access']);
+        $legacy = ! $publish && ! $r->has('tab') && $r->has(['name', 'cv_access']);
         $editTabs = array_diff(array_keys(self::TABS), ['review']);
         if (! $legacy) {
             $r->validate(['tab' => ['required', Rule::in($editTabs)], 'revision' => 'required|string', 'goto' => ['nullable', Rule::in([...array_keys(self::TABS), 'exit'])]]);
@@ -194,7 +195,7 @@ class Profile extends Controller
         if (($legacy || $tab === 'basics') && is_string($r->input('whatsapp'))) {
             // Previously opened forms can still submit a selected country.
             $r->validate(['phone_region' => ['nullable', 'string', Rule::in(array_keys(config('phone_regions')))]]);
-            $number = internationalPhone($r->input('whatsapp'), $r->input('phone_region'));
+            $number = internationalPhone($r->input('whatsapp'), $r->input('phone_region'), mobileOnly: true);
             if (! $number) {
                 throw ValidationException::withMessages(['whatsapp' => 'راجع الرقم. اكتب رقم الموبايل المصري كامل، ولو رقم دولي ابدأ بعلامة + أو 00.']);
             }
@@ -219,11 +220,12 @@ class Profile extends Controller
                     }
                 }
             }
-            $obsolete = DB::transaction(function () use ($r, $legacy, $saved, $dest, $input, $tab, $created) {
+            $result = DB::transaction(function () use ($r, $legacy, $saved, $dest, $input, $tab, $created, $publish) {
                 $u = User::lockForUpdate()->findOrFail($r->user()->id);
                 abort_unless(in_array($u->state, self::EDITABLE, true), 403);
+                abort_if($publish && ! ProfileDraft::canRepublish($u), 403);
                 $draft = ProfileDraft::whereKey($u->id)->lockForUpdate()->first();
-                $data = $draft?->payload ?? $this->snapshot($u);
+                $data = $draft?->payload ?? ProfileDraft::snapshot($u);
                 ensureThat($legacy ? ! $draft : hash_equals($this->version($draft, $data), $r->revision), 'في مسودة أحدث. افتح البروفايل من جديد عشان تراجعها.');
                 $p = $data['profile'];
                 $obsolete = [];
@@ -296,12 +298,18 @@ class Profile extends Controller
                 $data['profile'] = $p;
                 $data['tab'] = $dest === 'exit' ? $tab : $dest;
                 $data['saved'] = array_values(array_unique(array_merge($data['saved'], $saved)));
+                if ($publish && ! $this->missing($data)) {
+                    $result = $this->applyProfile($u, $draft, $data, null);
+                    $result['obsolete'] = array_merge($obsolete, $result['obsolete']);
+
+                    return $result;
+                }
                 $draft ??= new ProfileDraft(['user_id' => $u->id]);
                 $draft->payload = $data;
                 $draft->revision = (string) Str::uuid();
                 $draft->save();
 
-                return $obsolete;
+                return ['obsolete' => $obsolete, 'active' => false];
             });
         } catch (\Throwable $e) {
             if ($created) {
@@ -309,8 +317,16 @@ class Profile extends Controller
             }
             throw $e;
         }
-        if ($obsolete) {
-            Storage::disk('local')->delete($obsolete);
+        if ($result['obsolete']) {
+            Storage::disk('local')->delete($result['obsolete']);
+        }
+        if ($publish) {
+            if (! $result['active']) {
+                return redirect('/profile?tab=review')->withErrors(['form' => 'حفظنا التعديلات في المسودة. كمّل البيانات المطلوبة عشان تنشر.']);
+            }
+
+            return redirect('/people/'.$r->user()->id)->with('ok', $result['hidden']
+                ? 'حفظنا التعديلات والبروفايل لسه مخفي.' : 'تم نشر تعديلات البروفايل.');
         }
         $url = $dest === 'exit' ? ($r->user()->state === 'active' ? '/home' : '/') : '/profile?tab='.$dest;
 
@@ -323,67 +339,20 @@ class Profile extends Controller
 
     public function publish(Request $r)
     {
+        if ($r->has('publish_changes')) {
+            abort_unless(ProfileDraft::canRepublish($r->user()), 403);
+            $r->validate(['publish_changes' => 'required|in:1', 'goto' => 'prohibited', 'visibility' => 'prohibited']);
+
+            return $this->saveStep($r, true);
+        }
         $r->validate(['revision' => 'required|string', 'visibility' => 'sometimes|in:visible,hidden']);
         $out = DB::transaction(function () use ($r) {
             $u = User::lockForUpdate()->findOrFail($r->user()->id);
             abort_unless(in_array($u->state, self::EDITABLE, true), 403);
             $draft = ProfileDraft::whereKey($u->id)->lockForUpdate()->first();
-            $data = $draft?->payload ?? $this->snapshot($u);
+            $data = $draft?->payload ?? ProfileDraft::snapshot($u);
             ensureThat(hash_equals($this->version($draft, $data), $r->revision), 'اتغيرت المسودة، راجع آخر نسخة قبل النشر.');
-            validator($data, array_fill_keys(['name', 'profile.role', 'profile.city', 'profile.bio', 'profile.time', 'items.*.description', 'profile.links.*.label'], ['nullable', new PlainText]))->validate();
-            $missing = $this->missing($data);
-            ensureThat(! $missing, implode(' · ', collect($missing)->flatten()->all()));
-            $active = $u->state === 'active';
-            $automatic = Membership::autoAccepts($u);
-            if (! $active) {
-                ensureThat(! $automatic || $r->input('membership_mode') === 'automatic', 'القبول بقى تلقائي. راجع موافقتك على النشر الفوري وحاول تاني.');
-                $r->validate(['consent' => 'accepted'], ['consent.accepted' => 'وافق على نشر بروفايلك للأعضاء.']);
-            }
-            $p = $data['profile'];
-            $p['links'] = collect($p['links'] ?? [])->filter(fn ($link) => filled($link['url']))->map(fn ($link) => ['label' => $link['label'] ?: 'Website', 'url' => $link['url'], 'access' => $link['access']])->values()->all();
-            $obsolete = [];
-            foreach (self::FILES as $slot) {
-                if ($u->p($slot) && $u->p($slot) !== ($p[$slot] ?? null)) {
-                    $obsolete[] = $u->p($slot);
-                    if ($slot === 'picture') {
-                        $obsolete[] = AvatarPreview::path($u->p($slot));
-                    }
-                }
-            }
-            $u->name = $data['name'];
-            $u->whatsapp = internationalPhone($data['whatsapp']);
-            if (! $active) {
-                $p['submitted_at'] = now()->toDateTimeString();
-                $u->state = $automatic ? 'active' : 'pending';
-                if ($automatic) {
-                    $u->joined_at = now();
-                    $u->review_note = null;
-                }
-            } elseif ($u->hidden && $r->visibility === 'visible') {
-                ensureThat(! str_ends_with($u->email, '@mtc.invalid'), 'حدّث إيميل الإدارة الأول من الإعدادات.');
-                $u->hidden = false;
-                $u->available = $r->boolean('available');
-            }
-            $u->profile = $p;
-            $u->save();
-            DB::table('listings')->where('user_id', $u->id)->delete();
-            foreach ($data['items'] as $i) {
-                if (blank($i['description'])) {
-                    continue;
-                }
-                DB::table('listings')->insert([
-                    'user_id' => $u->id, 'side' => $i['side'], 'kind' => $i['kind'] ?: 'أخرى', 'description' => $i['description'],
-                    'payment' => $i['payment'], 'private' => $i['private'], 'active' => ! $i['paused'], 'created_at' => now(),
-                ]);
-            }
-            $draft?->delete();
-
-            if ($automatic) {
-                inform($u->id, 'حالة عضويتك · '.stateLabel('active'), '/status');
-                recordAction('قبول عضوية تلقائي', $u->id);
-            }
-
-            return ['active' => $active || $automatic, 'hidden' => $u->hidden, 'obsolete' => $obsolete];
+            return $this->applyProfile($u, $draft, $data, $r);
         });
         if ($out['obsolete']) {
             Storage::disk('local')->delete($out['obsolete']);
@@ -393,5 +362,70 @@ class Profile extends Controller
         }
 
         return redirect('/people/'.$r->user()->id)->with('ok', $out['hidden'] ? 'حفظنا التعديلات والبروفايل لسه مخفي.' : 'تم نشر البروفايل للأعضاء.');
+    }
+
+    // Both entry points hold the account and draft locks. Only the review
+    // form may grant first-publication consent or change profile visibility.
+    private function applyProfile(User $u, ?ProfileDraft $draft, array $data, ?Request $review): array
+    {
+        validator($data, array_fill_keys(['name', 'profile.role', 'profile.city', 'profile.bio', 'profile.time', 'items.*.description', 'profile.links.*.label'], ['nullable', new PlainText]))->validate();
+        $missing = $this->missing($data);
+        ensureThat(! $missing, implode(' · ', collect($missing)->flatten()->all()));
+        $active = $u->state === 'active';
+        $automatic = Membership::autoAccepts($u);
+        if (! $active) {
+            abort_unless($review, 403);
+            ensureThat(! $automatic || $review->input('membership_mode') === 'automatic', 'القبول بقى تلقائي. راجع موافقتك على النشر الفوري وحاول تاني.');
+            $review->validate(['consent' => 'accepted'], ['consent.accepted' => 'وافق على نشر بروفايلك للأعضاء.']);
+        }
+        $p = $data['profile'];
+        $p['links'] = collect($p['links'] ?? [])->filter(fn ($link) => filled($link['url']))->map(fn ($link) => ['label' => $link['label'] ?: 'Website', 'url' => $link['url'], 'access' => $link['access']])->values()->all();
+        $obsolete = [];
+        foreach (self::FILES as $slot) {
+            if ($u->p($slot) && $u->p($slot) !== ($p[$slot] ?? null)) {
+                $obsolete[] = $u->p($slot);
+                if ($slot === 'picture') {
+                    $obsolete[] = AvatarPreview::path($u->p($slot));
+                }
+            }
+        }
+        $u->name = $data['name'];
+        $neededMobile = ! internationalPhone($u->whatsapp, mobileOnly: true);
+        $u->whatsapp = internationalPhone($data['whatsapp']);
+        if (! $active) {
+            $p['submitted_at'] = now()->toDateTimeString();
+            $u->state = $automatic ? 'active' : 'pending';
+            if ($automatic) {
+                $u->joined_at = now();
+                $u->review_note = null;
+            }
+        } elseif ($u->hidden && $review?->visibility === 'visible') {
+            ensureThat(! str_ends_with($u->email, '@mtc.invalid'), 'حدّث إيميل الإدارة الأول من الإعدادات.');
+            $u->hidden = false;
+            $u->available = $review->boolean('available');
+        }
+        $u->profile = $p;
+        $u->save();
+        if ($neededMobile) {
+            Events::recheckWaiting($u->id);
+        }
+        DB::table('listings')->where('user_id', $u->id)->delete();
+        foreach ($data['items'] as $i) {
+            if (blank($i['description'])) {
+                continue;
+            }
+            DB::table('listings')->insert([
+                'user_id' => $u->id, 'side' => $i['side'], 'kind' => $i['kind'] ?: 'أخرى', 'description' => $i['description'],
+                'payment' => $i['payment'], 'private' => $i['private'], 'active' => ! $i['paused'], 'created_at' => now(),
+            ]);
+        }
+        $draft?->delete();
+
+        if ($automatic) {
+            inform($u->id, 'حالة عضويتك · '.stateLabel('active'), '/status');
+            recordAction('قبول عضوية تلقائي', $u->id);
+        }
+
+        return ['active' => $active || $automatic, 'hidden' => $u->hidden, 'obsolete' => $obsolete];
     }
 }

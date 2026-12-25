@@ -15,8 +15,12 @@ use App\Http\Middleware\Member;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [Account::class, 'landing']);
+Route::get('/session/resume', [Account::class, 'resume']);
 Route::get('/sitemap.xml', [Sharing::class, 'sitemap']);
 Route::get('/u/{slug}', [Sharing::class, 'show'])->where('slug', '[a-z0-9-]{3,48}')->name('shared.profile');
+Route::get('/events', [Events::class, 'index'])->name('events.index');
+Route::get('/events/{id}', [Events::class, 'show'])->whereNumber('id')->name('events.show');
+Route::get('/events/{id}/cover', [Events::class, 'cover'])->whereNumber('id');
 Route::get('/meetups/{id}/cover', [Events::class, 'publicCover'])->whereNumber('id');
 Route::get('/u/{slug}/{slot}-{version}.jpg', [Sharing::class, 'image'])->where(['slug' => '[a-z0-9-]{3,48}', 'slot' => 'card|picture|cover', 'version' => '[a-f0-9]{20}']);
 Route::get('/gallery/{name}', [Account::class, 'photo'])->where('name', '[a-zA-Z0-9._-]+');
@@ -64,9 +68,6 @@ Route::middleware(Member::class.':browse')->group(function () {
     Route::get('/companies/{company}/media/{version}/{slot}', [Companies::class, 'media'])->whereNumber('company')->whereIn('version', ['pending', 'published'])->whereIn('slot', ['logo', 'cover']);
     Route::get('/opportunities', [Opportunities::class, 'index']);
     Route::get('/opportunities/{id}', [Opportunities::class, 'show'])->whereNumber('id');
-    Route::get('/events', [Events::class, 'index']);
-    Route::get('/events/{id}', [Events::class, 'show'])->whereNumber('id');
-    Route::get('/events/{id}/cover', [Events::class, 'cover']);
     Route::post('/events/{id}/rsvp', [Events::class, 'rsvp'])->middleware('throttle:30,1');
 });
 Route::middleware(Member::class)->group(function () {

@@ -82,7 +82,15 @@
         <table class="members-table" aria-label="الأعضاء">
             <thead><tr>
                 @if($bulk)<th scope="col" class="pick"><input type="checkbox" data-all aria-label="تحديد كل الأعضاء المتاحين في الصفحة" hidden></th>@endif
-                <th scope="col">العضو</th><th scope="col">الحالة</th><th scope="col">آخر زيارة</th><th scope="col">التفاصيل</th>
+                <th scope="col">العضو</th>
+                @if($u->super)
+                    <th scope="col" class="member-phone">رقم الموبايل</th>
+                    <th scope="col" class="member-years">سنوات الخبرة</th>
+                    <th scope="col" class="member-views">مشاهدات البروفايل</th>
+                @endif
+                <th scope="col" class="member-state">الحالة</th>
+                <th scope="col" class="member-visit">آخر زيارة</th>
+                <th scope="col">التفاصيل</th>
             </tr></thead>
             <tbody>
             @foreach($rows as $person)
@@ -103,6 +111,35 @@
                     </div>
                     @endif
                 </td>
+                @if($u->super)
+                    @php
+                        $number = $person->whatsapp;
+                        $mobile = internationalPhone($number, mobileOnly: true);
+                        $years = $person->p('years');
+                    @endphp
+                    <td class="member-phone">
+                        <span class="member-label">رقم الموبايل</span>
+                        @if($mobile)
+                            <a href="tel:{{$mobile}}"><bdi dir="ltr">{{$mobile}}</bdi></a>
+                        @elseif(filled($number))
+                            <bdi dir="ltr">{{$number}}</bdi> <small class="field-error">غير صالح</small>
+                        @else
+                            <span class="muted">غير مسجّل</span>
+                        @endif
+                    </td>
+                    <td class="member-years">
+                        <span class="member-label">سنوات الخبرة</span>
+                        @if(is_numeric($years))
+                            {{(int)$years === 0 ? 'أقل من سنة' : (int)$years}}
+                        @else
+                            <span class="muted">غير مسجّلة</span>
+                        @endif
+                    </td>
+                    <td class="member-views">
+                        <span class="member-label">المشاهدات</span>
+                        <span class="view-total">{{mtcIcon('eye')}} <bdi dir="ltr">{{number_format($person->profile_views ?? 0)}}</bdi></span>
+                    </td>
+                @endif
                 <td class="member-state"><span class="tag state-{{$person->state}}">{{$person->state==='draft'?($person->saved_draft?'حفظ مسودة':'سجّل فقط'):stateLabel($person->state)}}</span></td>
                 <td class="member-visit"><span>آخر زيارة</span>
                     @if($person->last_visit_at)

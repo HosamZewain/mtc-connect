@@ -2,13 +2,14 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>@yield('title') · إدارة MTC Connect</title>
+<title>@yield('title') · إدارة DTC Connect</title>
 <meta name="robots" content="noindex,nofollow"><meta name="csrf-token" content="{{csrf_token()}}">
-<link rel="icon" href="/assets/mark.svg"><link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/favicon.ico?v=dtc1"><link rel="manifest" href="/manifest.webmanifest?v=dtc1">
 <link rel="preload" href="/assets/cairo-arabic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/style.css?v=4">
 <link rel="stylesheet" href="/assets/companies.css?v=1">
-<script defer src="/assets/app.js?v=5"></script>
+<script defer src="/assets/app.js?v=6"></script>
+<script defer src="/assets/pwa-session.js?v=1" data-viewer="{{ auth()->id() }}"></script>
 @stack('head')
 <link rel="stylesheet" href="/assets/admin.css?v=1">
 <script defer src="/assets/admin.js?v=1"></script>
@@ -22,7 +23,7 @@ $groups=['نظرة عامة'=>['dashboard'],'المجتمع'=>['members','compan
 <body class="console">
 <a class="skip" href="#content">انتقل للمحتوى</a>
 <aside class="rail">
-<a href="/admin" class="logo" dir="ltr"><img src="/assets/mark.svg" width="58" height="38" alt="MTC"><b>Connect</b></a>
+<a href="/admin" class="logo" dir="ltr"><img src="/assets/mark.svg?v=dtc1" width="58" height="38" alt="DTC"><b>Connect</b></a>
 <details open id="admin-nav"><summary>{{mtcIcon('menu')}} كل أقسام الإدارة {{mtcIcon('chevron-down')}}</summary>
 <nav aria-label="أقسام الإدارة">
 @foreach($groups as $group=>$keys)

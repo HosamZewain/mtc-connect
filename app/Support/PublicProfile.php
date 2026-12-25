@@ -39,7 +39,7 @@ final class PublicProfile
 
     public static function imageUrl(User $owner, string $slot, string $path): string
     {
-        $version = substr(hash('sha256', 'v1/'.$path), 0, 20);
+        $version = substr(hash('sha256', ($slot === 'card' ? 'dtc1/' : 'v1/').$path), 0, 20);
 
         return url('/u/'.$owner->share_slug.'/'.$slot.'-'.$version.'.jpg');
     }
@@ -73,7 +73,9 @@ final class PublicProfile
             $fields[$kind] = DB::table('terms')->where(['kind' => $kind, 'state' => 'active'])->whereIn('id', $owner->p($kind, []))->pluck('label')->all();
         }
         if (isset($allowed['badges'])) {
-            $fields['badges'] = $owner->badges()->pluck('name')->all();
+            $fields['badges'] = $owner->badges()->map(fn ($badge) => (object) [
+                'name' => $badge->name, 'icon' => $badge->icon, 'color' => $badge->color,
+            ])->all();
         }
         foreach (['offer', 'need'] as $side) {
             if (isset($allowed[$side])) {

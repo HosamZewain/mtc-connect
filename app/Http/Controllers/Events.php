@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\MemberBasics;
 use App\Support\MemberSearch;
 use App\Support\ShareImage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class Events extends Controller
 {
@@ -19,50 +21,126 @@ class Events extends Controller
         );
     }
 
-    public function index()
+    private static function publishedPhotos(): array
     {
-        $events = self::withAttendance()->where('state', 'published')->orderByRaw('case when ends >= ? then 0 else 1 end', [now()])->orderBy('starts')->paginate(15);
+        $site = setting('site', siteDefaults());
 
-        $rsvps = DB::table('rsvps')->where('user_id', auth()->id())->whereIn('event_id', $events->pluck('id'))->pluck('state', 'event_id');
+        return ! empty($site['gallery']['visible']) ? $site['photos'] : [];
+    }
 
-        return view('events.index', compact('events', 'rsvps'));
+    // Respect removals and visibility changes in the main gallery.
+    private static function attachPhotos(iterable $events): void
+    {
+        $published = null;
+        foreach ($events as $event) {
+            $event->photos = [];
+            if ($event->gallery_photos && now()->gte($event->ends)) {
+                $published ??= self::publishedPhotos();
+                $event->photos = array_values(array_intersect(json_decode($event->gallery_photos, true), $published));
+            }
+        }
+    }
+
+    public function index(Request $request)
+    {
+        $user = $request->user();
+        if ($user && ! $user->canBrowse()) {
+            return redirect('/status');
+        }
+
+        $now = now();
+        $events = self::withAttendance()->where('state', 'published')
+            ->orderByRaw('case when ends > ? then 0 else 1 end', [$now])
+            ->orderByRaw('case when ends > ? then starts end asc', [$now])
+            ->orderByDesc('starts')->orderByDesc('id')->paginate(15);
+        self::attachPhotos($events);
+        $rsvps = $user ? DB::table('rsvps')->where('user_id', $user->id)->whereIn('event_id', $events->pluck('id'))->pluck('state', 'event_id') : [];
+
+        return response()->view('events.index', compact('events', 'rsvps'))->header('Cache-Control', 'private, no-store');
+    }
+
+    private function viewableEvent(int $id, ?User $user): object
+    {
+        $query = DB::table('events')->where('id', $id);
+        if (! ($user?->allowed('editEvent') || $user?->allowed('publishEvent') || $user?->allowed('rsvp') || $user?->allowed('cancelEvent'))) {
+            $query->where('state', 'published');
+        }
+
+        return $query->firstOrFail();
     }
 
     public function show(Request $r, int $id)
     {
-        $event = DB::table('events')->where('id', $id)->firstOrFail();
         $u = $r->user();
-        abort_unless($event->state === 'published' || $u->allowed('editEvent') || $u->allowed('publishEvent') || $u->allowed('rsvp') || $u->allowed('cancelEvent'), 404);
-        $r->validate(['attendee' => 'nullable|string|max:90']);
+        if ($u && ! $u->canBrowse()) {
+            return redirect('/status');
+        }
+        $event = $this->viewableEvent($id, $u);
+        self::attachPhotos([$event]);
         $rows = DB::table('rsvps')->where('event_id', $id);
+        $states = ['confirmed', 'maybe', 'waiting'];
+        if ($u) {
+            $r->validate(['attendee' => 'nullable|string|max:90', 'reply' => 'nullable|in:confirmed,maybe,declined']);
+            $states[] = 'declined';
+        }
+        if ($event->state === 'published' && $r->isMethod('GET') && ! $r->ajax() && ! $r->prefetch()
+            && ! $r->hasAny(['attendee', 'attending', 'reply', 'queue'])
+            && ! $r->session()->has('ok') && ! $r->session()->has('errors')
+            && ! preg_match('/bot|crawler|spider|facebookexternalhit|WhatsApp|preview|curl\/|wget\//i', (string) $r->userAgent())) {
+            $event->view_count += DB::table('events')->where(['id' => $id, 'state' => 'published'])->increment('view_count');
+        }
+        $counts = (clone $rows)->whereIn('state', $states)
+            ->groupBy('state')->pluck(DB::raw('count(*) as total'), 'state');
+        $confirmedCount = $counts->get('confirmed', 0);
+        if (! $u) {
+            // Only aggregate totals are public. Do not load the roster or member data.
+            return response()->view('events.show', compact('event', 'confirmedCount', 'counts'))->header('Cache-Control', 'private, no-store');
+        }
+
         $mine = (clone $rows)->where('user_id', $u->id)->first();
         $position = $mine?->state === 'waiting' ? (clone $rows)->where('state', 'waiting')->where('id', '<=', $mine->id)->count() : null;
-        $confirmedCount = (clone $rows)->where('state', 'confirmed')->count();
+        $reply = $r->input('reply') ?: 'confirmed';
         $attendees = $waiting = null;
         $profiles = collect();
-        if ($u->state === 'active') {
+        if ($u->state === 'active' || $reply === 'confirmed') {
             $people = $rows->join('users', 'users.id', '=', 'rsvps.user_id')->whereIn('users.state', User::BROWSING_STATES);
             $waiting = $u->allowed('rsvp') ? (clone $people)->where('rsvps.state', 'waiting')->orderBy('rsvps.id')
                 ->paginate(8, ['users.id', 'users.name'], 'queue')->withQueryString()->fragment('event-queue') : null;
+            $people->where('rsvps.state', $reply);
+            if ($reply !== 'confirmed') {
+                // Restrict before searching and paginating so a name cannot reveal a private reply.
+                $people->where('rsvps.share_reply', true);
+            }
             if ($r->filled('attendee')) {
                 DB::connection()->getPdo()->sqliteCreateFunction('mtc_fold', MemberSearch::fold(...), 1);
                 $people->whereRaw('instr(mtc_fold(users.name), ?) > 0', [MemberSearch::fold($r->attendee)]);
             }
-            $attendees = $people->where('rsvps.state', 'confirmed')->orderByDesc('rsvps.id')
+            $attendees = $people->orderByDesc('rsvps.id')
                 ->paginate(8, ['users.id', 'users.name'], 'attending')->withQueryString()->fragment('event-attending');
-            $ids = $attendees->pluck('id')->merge($waiting?->pluck('id') ?? []);
-            $profiles = User::visible($u)->whereKey($ids->all())->get(['id', 'name', 'state', 'profile'])->keyBy('id');
+            if ($u->state === 'active') {
+                $ids = $attendees->pluck('id')->merge($waiting?->pluck('id') ?? []);
+                $profiles = User::visible($u)->whereKey($ids->all())->get(['id', 'name', 'state', 'profile'])->keyBy('id');
+            }
         }
 
-        return view('events.show', compact('event', 'mine', 'position', 'attendees', 'waiting', 'confirmedCount', 'profiles'));
+        return response()->view('events.show', compact('event', 'mine', 'position', 'attendees', 'waiting', 'confirmedCount', 'profiles', 'reply', 'counts'))
+            ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'same-origin');
     }
 
-    public function cover(int $id)
+    public function cover(Request $request, int $id)
     {
-        $e = DB::table('events')->find($id);
-        abort_unless($e && ($e->state === 'published' || auth()->user()->allowed('editEvent') || auth()->user()->allowed('publishEvent') || auth()->user()->allowed('rsvp') || auth()->user()->allowed('cancelEvent')), 404);
+        $user = $request->user();
+        abort_if($user && ! $user->canBrowse(), 404);
+        $event = $this->viewableEvent($id, $user);
+        if ($user) {
+            return privateImage($event->cover);
+        }
 
-        return privateImage($e->cover);
+        abort_unless($event->cover, 404);
+
+        return response(ShareImage::jpeg($event->cover, 'cover'), 200, [
+            'Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     public function publicCover(int $id)
@@ -84,10 +162,36 @@ class Events extends Controller
         if (! $slots) {
             return;
         }
-        $queue = (clone $rows)->where('state', 'waiting')->whereIn('user_id', User::whereIn('state', User::BROWSING_STATES)->select('id'))->orderBy('id')->limit($slots)->get();
+        // Encrypted numbers must be validated after hydration. Scan past ineligible
+        // entries without changing their original queue position.
+        $queue = User::join('rsvps', 'rsvps.user_id', '=', 'users.id')
+            ->where('rsvps.event_id', $e->id)->where('rsvps.state', 'waiting')
+            ->whereIn('users.state', User::BROWSING_STATES)->whereNotNull('users.whatsapp')
+            ->select(['users.id', 'users.whatsapp', 'rsvps.id as queue_id'])
+            ->lazyById(50, 'rsvps.id', 'queue_id');
         foreach ($queue as $w) {
-            DB::table('rsvps')->where('id', $w->id)->update(['state' => 'confirmed', 'updated_at' => now()]);
-            inform($w->user_id, 'دورك جه واتأكد مكانك في المناسبة', '/events/'.$e->id);
+            if (! internationalPhone($w->whatsapp, mobileOnly: true)) {
+                continue;
+            }
+            $changed = DB::table('rsvps')->where(['id' => $w->queue_id, 'state' => 'waiting'])
+                ->update(['state' => 'confirmed', 'updated_at' => now()]);
+            if ($changed) {
+                inform($w->id, 'دورك جه واتأكد مكانك في المناسبة', '/events/'.$e->id);
+                if (--$slots === 0) {
+                    break;
+                }
+            }
+        }
+    }
+
+    // Called in the transaction that saved a previously missing mobile number.
+    public static function recheckWaiting(int $uid): void
+    {
+        $ids = DB::table('rsvps')->where(['user_id' => $uid, 'state' => 'waiting'])->select('event_id');
+        $events = DB::table('events')->whereIn('id', $ids)->where('state', 'published')
+            ->where('starts', '>', now())->orderBy('id')->lockForUpdate()->get();
+        foreach ($events as $event) {
+            self::promote($event);
         }
     }
 
@@ -104,7 +208,7 @@ class Events extends Controller
 
     public function rsvp(Request $r, int $id)
     {
-        $r->validate(['action' => 'required|in:join,wait,maybe,declined,leave']);
+        $r->validate(['action' => 'required|in:join,wait,maybe,declined,leave,complete']);
         $message = DB::transaction(function () use ($id, $r) {
             $u = User::lockForUpdate()->findOrFail(auth()->id());
             abort_unless($u->canBrowse(), 403);
@@ -131,10 +235,12 @@ class Events extends Controller
             }
             $current = $rows->value('state');
             if (in_array($r->action, ['maybe', 'declined'], true)) {
+                // Forms opened before the visibility change still submit private replies.
+                $values = ['state' => $r->action, 'share_reply' => $r->boolean('share_reply')];
                 if ($current) {
-                    $rows->update(['state' => $r->action, 'updated_at' => now()]);
+                    $rows->update($values + ['updated_at' => now()]);
                 } else {
-                    $rows->insert($key + ['state' => $r->action, 'created_at' => now()]);
+                    $rows->insert($key + $values + ['created_at' => now()]);
                 }
                 if ($current === 'confirmed') {
                     self::promote($event);
@@ -142,8 +248,22 @@ class Events extends Controller
 
                 return $r->action === 'maybe' ? 'سجّلنا ردك «يمكن أحضر».' : 'سجّلنا ردك «مش هحضر».';
             }
-            if (in_array($current, ['confirmed', 'waiting'], true)) {
+            $registered = in_array($current, ['confirmed', 'waiting'], true);
+            if ($r->action === 'complete') {
+                ensureThat($registered, 'اتغيّر تسجيلك. راجع ردّك الحالي.');
+            } elseif ($registered) {
                 return 'إنت مسجل بالفعل.';
+            }
+            MemberBasics::complete($u, $r);
+            if ($u->wasChanged('whatsapp')) {
+                self::recheckWaiting($u->id);
+            }
+            if ($r->action === 'complete') {
+                if ($current === 'waiting' && $rows->value('state') === 'confirmed') {
+                    return 'اتحفظت بياناتك واتأكد مكانك في اللقاء.';
+                }
+
+                return 'اتحفظت بياناتك من غير تغيير تسجيلك.';
             }
             // A new queue entry belongs at the end, regardless of when the user answered maybe.
             if ($current) {
@@ -164,13 +284,34 @@ class Events extends Controller
     {
         checkedAccess('editEvent');
 
-        return view('events.edit', ['event' => $id ? DB::table('events')->where('id', $id)->firstOrFail() : null]);
+        return view('events.edit', ['gallery' => self::publishedPhotos(), 'event' => $id ? DB::table('events')->where('id', $id)->firstOrFail() : null]);
     }
 
     public function save(Request $r, $id = null)
     {
         checkedAccess('editEvent');
-        $data = $r->validate(['title' => 'required|string|max:140', 'description' => 'required|string|max:5000', 'place' => 'required|string|max:200', 'capacity' => 'nullable|integer|min:1|max:20000', 'starts' => 'required|date', 'ends' => 'required|date|after:starts']);
+        $data = $r->validate([
+            'title' => 'required|string|max:140',
+            'description' => 'required|string|max:5000',
+            'agenda' => 'nullable|string|max:5000',
+            'place' => 'required|string|max:200',
+            'map_url' => 'nullable|string|max:4096|url:http,https',
+            'capacity' => 'nullable|integer|min:1|max:20000',
+            'actual_attendance' => 'nullable|integer|min:0|max:1000000',
+            'gallery_photos' => 'nullable|array|max:30',
+            'gallery_photos.*' => ['string', 'distinct', Rule::in(self::publishedPhotos())],
+            'starts' => 'required|date',
+            'ends' => 'required|date|after:starts',
+        ], [
+            'map_url.url' => 'اكتب رابط خريطة كامل يبدأ بـ https:// أو http://.',
+            'map_url.max' => 'الرابط طويل جدًا. جرّب رابط المشاركة المختصر من الخريطة.',
+        ]);
+        if ($r->has('gallery_control') || isset($data['gallery_photos'])) {
+            $data['gallery_photos'] = empty($data['gallery_photos']) ? null : json_encode(array_values($data['gallery_photos']), JSON_THROW_ON_ERROR);
+        }
+        if ($r->date('ends')->isFuture()) {
+            ensureThat(! isset($data['actual_attendance']) && ! isset($data['gallery_photos']), 'عدد الحضور الفعلي وصور اللقاء متاحين بعد انتهاء المناسبة.');
+        }
         $r->validate(['cover' => 'required_if:cover_selected,1|nullable|image|mimes:jpg,png,jpeg,webp|max:4096'], [
             'cover.required_if' => 'الغلاف ما وصلش. اختار الصورة تاني قبل الحفظ.',
             'cover.*' => 'اختار صورة JPG أو PNG أو WebP بحد أقصى 4 MB.',
@@ -220,7 +361,7 @@ class Events extends Controller
             $e = DB::table('events')->where('id', $id)->lockForUpdate()->firstOrFail();
             abort_if($e->state === 'cancelled', 409);
             if ($publishing) {
-                ensureThat($e->state === 'draft' && now()->lt($e->starts), 'راجع حالة المناسبة وميعادها.');
+                ensureThat($e->state === 'draft' && (now()->lt($e->starts) || now()->gte($e->ends)), 'النشر متاح قبل بداية اللقاء أو بعد انتهائه كلقاء سابق.');
             }
             DB::table('events')->where('id', $id)->update(['state' => $publishing ? 'published' : 'cancelled', 'updated_at' => now()]);
             if (! $publishing) {

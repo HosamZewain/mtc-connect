@@ -9,6 +9,7 @@ use Illuminate\Support\HtmlString;
 use Illuminate\Validation\ValidationException;
 use libphonenumber\NumberParseException;
 use libphonenumber\PhoneNumberFormat;
+use libphonenumber\PhoneNumberType;
 use libphonenumber\PhoneNumberUtil;
 
 function mtcIcon(string $name): HtmlString
@@ -119,10 +120,10 @@ function privateImage(?string $path, bool $avatar = false, bool $gallery = false
 function siteDefaults()
 {
     return [
-        'intro' => ['title' => 'مكانك وسط ناس بتكمّل خبرتك', 'body' => 'اتعرّف على مجتمع المنصورة للتكنولوجيا والأعمال. شارك خبرتك، واكتشف فرص شغل وشراكات، وقابل ناس عندها نفس اهتماماتك.', 'order' => 1, 'visible' => true],
+        'intro' => ['title' => 'مكانك وسط ناس بتكمّل خبرتك', 'body' => 'اتعرّف على مجتمع الدلتا للتكنولوجيا والأعمال. شارك خبرتك، واكتشف فرص شغل وشراكات، وقابل ناس عندها نفس اهتماماتك.', 'order' => 1, 'visible' => true],
         'stats' => ['title' => 'المجتمع بالأرقام', 'body' => 'عضو في المجتمع|فرصة مفتوحة|لقاء ومناسبة', 'order' => 2, 'visible' => true],
         'features' => ['title' => 'إيه اللي هتلاقيه هنا؟', 'body' => 'من أول تعارف لحد أول مشروع، اختار بنفسك مين تتعاون معاه.', 'order' => 3, 'visible' => true],
-        'gallery' => ['title' => 'من لقاءاتنا في المنصورة', 'body' => 'خبرات مختلفة على ترابيزة واحدة.', 'order' => 4, 'visible' => true],
+        'gallery' => ['title' => 'من لقاءاتنا في الدلتا', 'body' => 'خبرات مختلفة على ترابيزة واحدة.', 'order' => 4, 'visible' => true],
         'join' => ['title' => 'جاهز تنضم للمجتمع؟', 'body' => 'الانضمام متاح من أي مكان لكل المهتمين بالتكنولوجيا والبيزنس من سن ١٨ سنة. الإدارة بتراجع كل طلب قبل القبول.', 'order' => 5, 'visible' => true],
         'cta' => 'انضم للمجتمع', 'photos' => [], 'cards' => [
             ['دليل الأعضاء', 'دور بالمهارات والتخصص والمدينة، واتعرف على خبرات الناس والخدمات اللي بيقدموها.'],
@@ -131,7 +132,7 @@ function siteDefaults()
             ['تواصل بخصوصية', 'اشرح سبب تواصلك. بيانات التواصل بتظهر للطرفين بعد القبول.']]];
 }
 
-function internationalPhone(?string $raw, ?string $region = null): ?string
+function internationalPhone(?string $raw, ?string $region = null, bool $mobileOnly = false): ?string
 {
     $digits = strtr((string) $raw, array_combine(mb_str_split('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'), [...range(0, 9), ...range(0, 9)]));
     $digits = preg_replace('/[\s()\-\x{200E}\x{200F}\x{061C}]+/u', '', $digits);
@@ -151,6 +152,9 @@ function internationalPhone(?string $raw, ?string $region = null): ?string
             return null;
         }
         if ($region && ! $util->isValidNumberForRegion($number, $region)) {
+            return null;
+        }
+        if ($mobileOnly && ! in_array($util->getNumberType($number), [PhoneNumberType::MOBILE, PhoneNumberType::FIXED_LINE_OR_MOBILE], true)) {
             return null;
         }
 
