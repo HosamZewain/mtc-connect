@@ -216,3 +216,8 @@ body:has(.connect-dialog[open]){overflow:hidden}
  .member-tabs{padding-inline:7px;gap:3px}
  .member-page .member-tabs button{font-size:11px}
 }
+@container profile (max-width:440px){
+ .member-tabs:has(>button:nth-child(5)){justify-content:center;gap:0;padding-inline:5px}
+ .member-tabs:has(>button:nth-child(5)) button{flex:0 0 33.33%;min-height:44px;font-size:13px}
+ .member-tabs:has(>button:nth-child(5)) .tag{display:none}
+}

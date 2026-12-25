@@ -1,7 +1,7 @@
 @extends('layout')
 @push('head')
 <link rel="stylesheet" href="/assets/member.css?v=5">
-<link rel="stylesheet" href="/assets/member-page.css?v=5">
+<link rel="stylesheet" href="/assets/member-page.css?v=6">
 <script defer src="/assets/member-page.js?v=3"></script>
 @endpush
 @section('content')
@@ -57,12 +57,13 @@
         </div>
         @yield('member-tools')
     </div>
-    @if($expertise->isNotEmpty() || $registrations->isNotEmpty() || $works->isNotEmpty() || $own || $hasCompanies)
+    @if($expertise->isNotEmpty() || $registrations->isNotEmpty() || $works->isNotEmpty() || $own || $hasCompanies || $hasOpportunities)
     <nav class="member-tabs" aria-label="أقسام البروفايل" hidden>
         <button type="button" data-section="overview" aria-pressed="true">{{mtcIcon('layout-grid')}} نظرة عامة</button>
         @if($expertise->isNotEmpty())<button type="button" data-section="expertise" aria-pressed="false">{{mtcIcon('layers')}}<span><span class="wide-label">الخبرة و</span>المهارات</span></button>@endif
         @if($registrations->isNotEmpty())<button type="button" data-section="meetups" aria-pressed="false">{{mtcIcon('calendar-days')}} المناسبات <span class="tag">{{MemberProfile::number($registrations->count())}}</span></button>@endif
         @if($works->isNotEmpty() || $own)<button type="button" data-section="work" aria-pressed="false">{{mtcIcon('images')}} الأعمال</button>@endif
+        @if($hasOpportunities)<button type="button" data-section="member-opportunities" aria-pressed="false">{{mtcIcon('briefcase-business')}} الفرص</button>@endif
         @if($hasCompanies)<button type="button" data-section="member-companies" aria-pressed="false">{{mtcIcon('building-2')}} الشركات</button>@endif
     </nav>
     @endif
@@ -176,6 +177,7 @@
         @if($publicUrl)
             <p class="muted">أي حد معاه الرابط يقدر يشوف البيانات المتاحة للعامة فقط.</p>
             @include('partials.share',['shareUrl'=>$publicUrl,'profileMenu'=>true])
+            @yield('sharing-status')
             @if($own)<a class="textlink" href="/settings#sharing">{{mtcIcon('settings')}} إعدادات المشاركة العامة</a>@endif
         @elseif($own)
             @if(old('from_profile')==='1' && $errors->any())
