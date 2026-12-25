@@ -60,4 +60,35 @@ class ProfileVisibilityTest extends TestCase
         $owner->refresh()->forceFill(['share_fields' => ['name']])->save();
         $this->get($path)->assertDontSee('Meeting-confirmed')->assertDontSee('Approved-pending');
     }
+
+    public function test_only_selected_published_opportunity_summaries_are_public(): void
+    {
+        $owner = User::factory()->create([
+            'state' => 'active', 'hidden' => false, 'share_slug' => 'sample', 'share_fields' => ['name'],
+        ]);
+        $other = User::factory()->create(['state' => 'active', 'hidden' => false]);
+        foreach (['published', 'closed', 'pending', 'other'] as $state) {
+            DB::table('opportunities')->insert([
+                'user_id' => $state === 'other' ? $other->id : $owner->id,
+                'state' => $state === 'other' ? 'published' : $state,
+                'published_at' => now(),
+                'published' => json_encode(['title' => 'Listing-'.$state, 'kind' => 'توظيف', 'payment' => 'paid', 'description' => 'Internal notes']),
+                'pending' => json_encode(['title' => 'Unreviewed']),
+            ]);
+        }
+        $this->get('/u/sample')->assertOk()->assertDontSee('Listing-published')->assertDontSee('member-opportunities');
+        $this->actingAs($owner)->get('/people/'.$owner->id)->assertOk()->assertSee('أقسام عندك مش ظاهرة')
+            ->assertSee('ملخصات الفرص المنشورة')->assertSee('data-section="member-opportunities"', false);
+        $this->get('/people/'.$owner->id.'?preview=1')->assertDontSee('أقسام عندك مش ظاهرة');
+        $this->post('/settings/sharing', ['enabled' => 1, 'fields' => ['opportunities']])->assertSessionHasNoErrors();
+        auth()->logout();
+        $response = $this->get('/u/sample')->assertOk()->assertSee('data-section="member-opportunities"', false)
+            ->assertSee('id="member-opportunities"', false)->assertSee('Listing-published')
+            ->assertDontSee('Listing-closed')->assertDontSee('Listing-pending')->assertDontSee('Listing-other')
+            ->assertDontSee('Unreviewed')->assertDontSee('Internal notes')->assertDontSee('/opportunities/')
+            ->assertDontSee('أقسام عندك مش ظاهرة')->assertDontSee($owner->name);
+        $this->assertSame(['title', 'kind', 'payment', 'published_at'], array_keys($response->viewData('profile')['opportunities']->sole()));
+        DB::table('opportunities')->where('user_id', $owner->id)->where('state', 'published')->update(['state' => 'closed']);
+        $this->get('/u/sample')->assertOk()->assertDontSee('Listing-published')->assertDontSee('member-opportunities');
+    }
 }

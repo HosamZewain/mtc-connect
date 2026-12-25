@@ -14,6 +14,7 @@ final class PublicProfile
         'city' => 'المدينة', 'years' => 'سنوات الخبرة', 'joined' => 'تاريخ الانضمام', 'time' => 'وقت التعاون',
         'field' => 'المجالات', 'specialty' => 'التخصصات', 'skill' => 'المهارات', 'industry' => 'القطاعات',
         'offer' => 'أقدر أقدم إيه؟', 'need' => 'بدور على إيه؟', 'badges' => 'الشارات', 'cover' => 'صورة الغلاف',
+        'opportunities' => 'ملخصات الفرص المنشورة',
         'registrations' => 'المناسبات المؤكدة', 'works' => 'نماذج الأعمال المتاحة للأعضاء', 'companies' => 'الشركات المنشورة',
     ];
 
@@ -108,6 +109,13 @@ final class PublicProfile
                     'title' => $work->title, 'url' => $work->url,
                     'imageUrl' => self::imageUrl($owner, 'work', $work->image),
                 ]);
+        }
+        if (isset($allowed['opportunities'])) {
+            $fields['opportunities'] = DB::table('opportunities')
+                ->where(['user_id' => $owner->id, 'state' => 'published'])->whereNotNull('published')
+                ->latest('published_at')->latest('id')
+                ->get(['published->title as title', 'published->kind as kind', 'published->payment as payment', 'published_at'])
+                ->map(fn ($row) => (array) $row);
         }
         if (isset($allowed['companies'])) {
             $fields['companies'] = Company::where('user_id', $owner->id)->whereNotNull('published')->where('state', '!=', 'archived')

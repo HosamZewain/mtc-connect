@@ -21,9 +21,11 @@
         ->mapWithKeys(fn($key) => [$key => $profile[$key] ?? []])->filter();
     $registrations = $profile['registrations'] ?? collect();
     $works = $profile['works'] ?? collect();
+    $opportunities = $profile['opportunities'] ?? collect();
+    $hasOpportunities = $opportunities->isNotEmpty();
     $companies = $profile['companies'] ?? collect();
     $hasCompanies = $companies->isNotEmpty();
-    $hasMain = $expertise->isNotEmpty() || $bio || $registrations->isNotEmpty() || $works->isNotEmpty() || $hasCompanies;
+    $hasMain = $expertise->isNotEmpty() || $bio || $registrations->isNotEmpty() || $works->isNotEmpty() || $hasCompanies || $hasOpportunities;
     $hasSidebar = $groups->isNotEmpty() || $badges->isNotEmpty() || $time;
 @endphp
 
@@ -45,20 +47,5 @@
 @endsection
 
 @section('contributions')
-@if($hasCompanies)
-<section class="panel stack member-posts" id="member-companies">
-    <h2><span class="section-icon">{{mtcIcon('building-2')}}</span>الشركات المضافة <span class="tag">{{\App\Support\MemberProfile::number($companies->count())}}</span></h2>
-    <div class="member-columns">
-    @foreach($companies as $company)
-        <article class="resource">
-            <span class="company-mark">{{mtcIcon('building-2')}}</span>
-            <span><strong><bdi>{{$company['name']}}</bdi></strong>
-                <small>@if(!empty($company['city']))<bdi>{{$company['city']}}</bdi>@endif
-                @foreach(array_slice($company['specialties']??[],0,2) as $specialty)<bdi>{{$specialty}}</bdi>@endforeach</small>
-            </span>
-        </article>
-    @endforeach
-    </div>
-</section>
-@endif
+@include('people.contributions')
 @endsection

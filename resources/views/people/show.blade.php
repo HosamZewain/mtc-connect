@@ -31,8 +31,9 @@
     $socials = collect($person->p('links',[]))->filter(fn($social)=>$audiences->containsStrict($social['access']));
     $showCv = $person->p('cv') && $audiences->containsStrict($person->p('cv_access'));
     $hasSidebar=$connected || $groups->isNotEmpty() || $badges->isNotEmpty() || $time || $showCv;
+    $hasOpportunities=$opportunities->total()>0;
     $hasCompanies=$companies->total()>0;
-    $hasMain=$expertise->isNotEmpty() || $own || $bio || $works->isNotEmpty() || $opportunities->total() || $hasCompanies || $registrations->isNotEmpty();
+    $hasMain=$expertise->isNotEmpty() || $own || $bio || $works->isNotEmpty() || $hasOpportunities || $hasCompanies || $registrations->isNotEmpty();
 @endphp
 
 @section('profile-before')
@@ -72,6 +73,23 @@
 <span title="من زيارات الأعضاء، بدون احتساب زياراتك">مشاهدات البروفايل · <b>{{MemberProfile::number(number_format($person->profile_views))}}</b></span></div>
 @endif
 @if(!$me->is($person) && !$link && $me->hidden)<a class="small" href="/settings">أظهر بروفايلك من الإعدادات عشان تقدر تبعت طلب تواصل.</a>@endif
+@endsection
+
+@section('sharing-status')
+@if($own && $publicUrl)
+    @php
+        $unshared = collect([
+            'registrations' => $registrations->contains('registration','confirmed'),
+            'works' => $works->contains('access','members'),
+            'opportunities' => $hasOpportunities,
+            'companies' => $hasCompanies,
+        ])->filter()->except($person->share_fields)->keys()
+            ->map(fn($key) => \App\Support\PublicProfile::LABELS[$key]);
+    @endphp
+    @if($unshared->isNotEmpty())
+        <p class="small">أقسام عندك مش ظاهرة على الرابط العام<strong> · {{$unshared->implode('، ')}}</strong></p>
+    @endif
+@endif
 @endsection
 
 @section('completion')
