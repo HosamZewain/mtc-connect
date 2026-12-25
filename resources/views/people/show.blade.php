@@ -75,23 +75,6 @@
 @if(!$me->is($person) && !$link && $me->hidden)<a class="small" href="/settings">أظهر بروفايلك من الإعدادات عشان تقدر تبعت طلب تواصل.</a>@endif
 @endsection
 
-@section('sharing-status')
-@if($own && $publicUrl)
-    @php
-        $unshared = collect([
-            'registrations' => $registrations->contains('registration','confirmed'),
-            'works' => $works->contains('access','members'),
-            'opportunities' => $hasOpportunities,
-            'companies' => $hasCompanies,
-        ])->filter()->except($person->share_fields)->keys()
-            ->map(fn($key) => \App\Support\PublicProfile::SECTIONS[$key]);
-    @endphp
-    @if($unshared->isNotEmpty())
-        <p class="small">أقسام عندك مش ظاهرة على الرابط العام<strong> · {{$unshared->implode('، ')}}</strong>. احفظ المشاركة العامة من جديد لإظهارها.</p>
-    @endif
-@endif
-@endsection
-
 @section('completion')
 @if($missing)
 <aside class="highlight stack compact"><h2>بروفايلك ناقصه {{implode(' و',$missing)}}</h2>

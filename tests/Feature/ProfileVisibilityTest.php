@@ -13,7 +13,7 @@ class ProfileVisibilityTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_publishing_includes_sections_without_private_records_and_preserves_legacy_links_until_saved(): void
+    public function test_legacy_public_profiles_include_eligible_sections_without_a_save(): void
     {
         Storage::fake('local');
         $owner = User::factory()->create([
@@ -42,8 +42,13 @@ class ProfileVisibilityTest extends TestCase
         }
         $path = '/u/sample';
         $url = PublicProfile::imageUrl($owner, 'work', "people/$owner->id/work/members.png");
-        $this->get($path)->assertOk()->assertDontSee('Meeting-confirmed')->assertDontSee('Work-members')->assertDontSee('Approved-pending');
-        $this->get($url)->assertNotFound();
+        $this->get($path)->assertOk()->assertSee('Meeting-confirmed')->assertSee('Work-members')->assertSee('Approved-pending')
+            ->assertDontSee('Meeting-waiting')->assertDontSee('Work-contacts')->assertDontSee('Work-hidden');
+        $this->get($url)->assertOk();
+        $this->assertSame(['name'], $owner->refresh()->share_fields);
+        $this->actingAs($owner)->get('/people/'.$owner->id)->assertSee('التسجيلات المؤكدة ظاهرة للعامة')
+            ->assertDontSee('احفظ المشاركة العامة من جديد');
+        $this->get('/profile/work')->assertSee('الأعمال المتاحة للأعضاء هتظهر كمان على رابطك العام');
         $this->actingAs($owner)->get('/settings')->assertSee('مع النشر العام هتظهر تلقائيًا')
             ->assertDontSee('name="fields[]" value="companies"', false)->assertDontSee('name="fields[]" value="works"', false);
         $this->actingAs($owner)->post('/settings/sharing', [
@@ -59,8 +64,22 @@ class ProfileVisibilityTest extends TestCase
         $this->get(PublicProfile::imageUrl($owner, 'work', $image))->assertNotFound();
         DB::table('portfolio_items')->where('access', 'members')->update(['access' => 'contacts']);
         $this->get($url)->assertNotFound();
-        $owner->refresh()->forceFill(['share_fields' => ['name']])->save();
-        $this->get($path)->assertDontSee('Meeting-confirmed')->assertDontSee('Approved-pending');
+        $this->actingAs($owner)->post('/settings/sharing', [])->assertSessionHasNoErrors();
+        auth()->logout();
+        $this->get($path)->assertNotFound();
+        $this->get($url)->assertNotFound();
+    }
+
+    public function test_legacy_links_are_unavailable_without_active_public_sharing(): void
+    {
+        foreach ([['active', false, null], ['active', false, []], ['active', true, ['name']], ['suspended', false, ['name']], ['pending', false, ['name']]] as $i => [$state, $hidden, $fields]) {
+            $owner = User::factory()->create([
+                'state' => $state, 'hidden' => $hidden, 'share_slug' => 'inactive-'.$i, 'share_fields' => $fields,
+            ]);
+            $this->assertSame([], PublicProfile::data($owner));
+            $this->get('/u/inactive-'.$i)->assertNotFound();
+            $this->get('/u/inactive-'.$i.'/logo-'.str_repeat('0', 20).'.jpg')->assertNotFound();
+        }
     }
 
     public function test_company_logo_follows_only_the_current_public_snapshot(): void
@@ -82,9 +101,8 @@ class ProfileVisibilityTest extends TestCase
         ]);
         $url = PublicProfile::imageUrl($owner, 'logo', $logo);
         $next = PublicProfile::imageUrl($owner, 'logo', $draft);
-        $this->get($url)->assertNotFound();
-        $this->actingAs($owner)->post('/settings/sharing', ['enabled' => 1, 'fields' => ['name']])->assertSessionHasNoErrors();
-        auth()->logout();
+        $this->get($url)->assertOk();
+        $this->assertSame(['name'], $owner->refresh()->share_fields);
         $this->get('/u/logos')->assertOk()->assertSee($url)->assertSee('Approved brand')
             ->assertDontSee($logo)->assertDontSee($next)->assertDontSee('New brand');
         $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
@@ -114,9 +132,10 @@ class ProfileVisibilityTest extends TestCase
                 'pending' => json_encode(['title' => 'Unreviewed']),
             ]);
         }
-        $this->get('/u/sample')->assertOk()->assertDontSee('Listing-published')->assertDontSee('member-opportunities');
-        $this->actingAs($owner)->get('/people/'.$owner->id)->assertOk()->assertSee('أقسام عندك مش ظاهرة')
-            ->assertSee('ملخصات الفرص المنشورة')->assertSee('data-section="member-opportunities"', false);
+        $this->get('/u/sample')->assertOk()->assertSee('Listing-published')->assertDontSee('Engineer')
+            ->assertDontSee('Listing-closed')->assertDontSee('Unreviewed');
+        $this->actingAs($owner)->get('/people/'.$owner->id)->assertOk()->assertDontSee('أقسام عندك مش ظاهرة')
+            ->assertSee('data-section="member-opportunities"', false);
         $this->get('/people/'.$owner->id.'?preview=1')->assertDontSee('أقسام عندك مش ظاهرة');
         $this->post('/settings/sharing', ['enabled' => 1, 'fields' => ['role']])->assertSessionHasNoErrors();
         auth()->logout();

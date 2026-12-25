@@ -30,6 +30,6 @@
         </a>
     @endforeach
     @if($own)
-        <a class="rsvp-privacy" href="/settings#sharing">{{mtcIcon('globe')}} {{in_array('registrations',$person->share_fields??[],true)?'التسجيلات المؤكدة ظاهرة للعامة':'التسجيلات مخفية عن العامة'}} · تعديل الظهور</a>
+        <a class="rsvp-privacy" href="/settings#sharing">{{mtcIcon('globe')}} {{$person->shareUrl()?'التسجيلات المؤكدة ظاهرة للعامة':'التسجيلات مخفية عن العامة'}} · إعدادات المشاركة العامة</a>
     @endif
 </section>

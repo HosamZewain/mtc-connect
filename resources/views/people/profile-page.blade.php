@@ -177,7 +177,6 @@
         @if($publicUrl)
             <p class="muted">أي حد معاه الرابط يقدر يشوف البيانات المتاحة للعامة فقط.</p>
             @include('partials.share',['shareUrl'=>$publicUrl,'profileMenu'=>true])
-            @yield('sharing-status')
             @if($own)<a class="textlink" href="/settings#sharing">{{mtcIcon('settings')}} إعدادات المشاركة العامة</a>@endif
         @elseif($own)
             @if(old('from_profile')==='1' && $errors->any())

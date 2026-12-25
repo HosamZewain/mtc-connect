@@ -22,8 +22,7 @@ final class PublicProfile
         'offer' => 'أقدر أقدم إيه؟', 'need' => 'بدور على إيه؟', 'badges' => 'الشارات', 'cover' => 'صورة الغلاف',
     ];
 
-    // Only a public publishing decision adds sections. Reading a link or saving a
-    // draft must not broaden the audience of an existing profile.
+    // These sections follow the public link, including links created before they existed.
     public static function withSections(array $fields): array
     {
         return array_values(array_unique([...$fields, ...array_keys(self::SECTIONS)]));
@@ -81,7 +80,7 @@ final class PublicProfile
 
     public static function workImage(User $owner, string $version): ?string
     {
-        if (! in_array('works', $owner->share_fields ?? [], true)) {
+        if (! $owner->shareUrl()) {
             return null;
         }
 
@@ -104,7 +103,7 @@ final class PublicProfile
 
     public static function companyLogo(User $owner, string $version): ?string
     {
-        if (! in_array('companies', $owner->share_fields ?? [], true)) {
+        if (! $owner->shareUrl()) {
             return null;
         }
 
@@ -125,7 +124,11 @@ final class PublicProfile
     // Build the public representation explicitly. Never serialize a User or a profile draft.
     public static function data(User $owner): array
     {
-        $allowed = array_flip($owner->share_fields);
+        if (! $owner->shareUrl()) {
+            return [];
+        }
+
+        $allowed = array_flip(self::withSections($owner->share_fields));
         $fields = [];
         foreach (['role', 'city', 'years', 'bio', 'time'] as $key) {
             if (isset($allowed[$key]) && filled($owner->p($key))) {

@@ -58,7 +58,10 @@ final class Sharing extends Controller
 
     private function owner(string $slug): User
     {
-        return User::where(['share_slug' => $slug, 'state' => 'active', 'hidden' => false])->whereNotNull('share_fields')->firstOrFail();
+        $owner = User::where('share_slug', $slug)->firstOrFail();
+        abort_unless($owner->shareUrl(), 404);
+
+        return $owner;
     }
 
     public function show(string $slug)
