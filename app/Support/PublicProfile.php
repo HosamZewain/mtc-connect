@@ -6,6 +6,7 @@ use App\Models\Company;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 final class PublicProfile
 {
@@ -17,10 +18,39 @@ final class PublicProfile
         'registrations' => 'المناسبات المؤكدة', 'works' => 'نماذج الأعمال المتاحة للأعضاء', 'companies' => 'الشركات المنشورة',
     ];
 
+    // A first public link shares professional details only. Further sections require opt-in.
+    public const PROFESSIONAL_FIELDS = [
+        'name', 'role', 'bio', 'picture', 'cover', 'years', 'skill', 'specialty', 'field', 'industry',
+        'joined', 'badges',
+    ];
+
+    public static function setAudience(User $owner, array $fields): void
+    {
+        if (! $fields || $owner->hidden) {
+            $owner->share_fields = null;
+            $owner->share_indexed = false;
+            $owner->share_featured = false;
+
+            return;
+        }
+
+        if (! $owner->shareUrl()) {
+            $owner->share_slug ??= 'member-'.Str::lower(Str::random(14));
+            $owner->share_fields = array_values($fields);
+            $owner->share_indexed = false;
+            $owner->share_featured = false;
+        }
+    }
+
     public static function links(User $owner): array
     {
+        return self::eligibleLinks($owner->p('links', []));
+    }
+
+    public static function eligibleLinks(array $items): array
+    {
         $links = [];
-        foreach ($owner->p('links', []) as $link) {
+        foreach ($items as $link) {
             if (($link['access'] ?? '') === 'members' && preg_match('~^https?://~i', $link['url'] ?? '')) {
                 $links['link_'.hash('sha256', $link['url'])] = ['url' => $link['url'], 'label' => ($link['label'] ?? null) ?: parse_url($link['url'], PHP_URL_HOST)];
             }

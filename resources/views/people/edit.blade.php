@@ -1,7 +1,7 @@
 @extends('layout')
 @section('title','بروفايلي')
 @push('head')
-<link rel="stylesheet" href="/assets/profile.css?v=4">
+<link rel="stylesheet" href="/assets/profile.css?v=5">
 <script src="/assets/profile.js?v=10" defer></script>
 @endpush
 @section('content')
@@ -97,7 +97,7 @@ $previous=$keys[$pos-1]??null;
 <button type="button" data-add="links" class="soft">{{mtcIcon('plus')}} أضف رابط</button>
 @endif
 @if($canRepublish)
-<small class="muted" id="publish-help">«حفظ ومتابعة» و«حفظ وخروج» بيحفظوا مسودة بس. {{ $u->hidden ? 'تحديث البروفايل هيطبّق كل التعديلات وهيفضل مخفي.' : 'النشر هيطبّق كل التعديلات المحفوظة مع تعديل الخطوة دي.' }}</small>
+<small class="muted" id="publish-help">«حفظ ومتابعة» و«حفظ وخروج» بيحفظوا مسودة بس. {{ $u->hidden ? 'تحديث البروفايل هيطبّق كل التعديلات وهيفضل مخفي.' : 'النشر هيطبّق كل التعديلات بنفس الجمهور الحالي. لتغيير الجمهور، افتح خطوة «النشر».' }}</small>
 @endif
 <div class="editor-actions">
 <button @class(['outline'=>$canRepublish]) name="goto" value="{{$next}}">حفظ ومتابعة {{mtcIcon('arrow-left')}}</button>

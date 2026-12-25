@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Rules\PlainText;
 use App\Support\AvatarPreview;
 use App\Support\Membership;
+use App\Support\PublicProfile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -341,27 +342,61 @@ class Profile extends Controller
     {
         if ($r->has('publish_changes')) {
             abort_unless(ProfileDraft::canRepublish($r->user()), 403);
-            $r->validate(['publish_changes' => 'required|in:1', 'goto' => 'prohibited', 'visibility' => 'prohibited']);
+            $r->validate(['publish_changes' => 'required|in:1', 'goto' => 'prohibited', 'visibility' => 'prohibited', 'audience' => 'prohibited']);
 
             return $this->saveStep($r, true);
         }
-        $r->validate(['revision' => 'required|string', 'visibility' => 'sometimes|in:visible,hidden']);
+        $r->validate([
+            'revision' => 'required|string', 'visibility' => 'sometimes|in:visible,hidden',
+            'audience' => 'required_with:previous_audience|in:members,public',
+            'previous_audience' => 'sometimes|in:members,public',
+        ], ['audience.*' => 'اختار النشر العام أو النشر لأعضاء الموقع فقط.']);
         $out = DB::transaction(function () use ($r) {
             $u = User::lockForUpdate()->findOrFail($r->user()->id);
             abort_unless(in_array($u->state, self::EDITABLE, true), 403);
             $draft = ProfileDraft::whereKey($u->id)->lockForUpdate()->first();
             $data = $draft?->payload ?? ProfileDraft::snapshot($u);
             ensureThat(hash_equals($this->version($draft, $data), $r->revision), 'اتغيرت المسودة، راجع آخر نسخة قبل النشر.');
+            if ($r->has('previous_audience')) {
+                ensureThat($r->input('previous_audience') === ($u->shareUrl() ? 'public' : 'members'),
+                    'جمهور البروفايل اتغيّر. حدّث الصفحة وراجع اختيارك قبل النشر.');
+            }
+
             return $this->applyProfile($u, $draft, $data, $r);
         });
         if ($out['obsolete']) {
             Storage::disk('local')->delete($out['obsolete']);
         }
         if (! $out['active']) {
-            return redirect('/status')->with('ok', 'وصل البروفايل للإدارة. هيظهر للأعضاء بعد الموافقة.');
+            return redirect('/status')->with('ok', $out['public']
+                ? 'وصل البروفايل للإدارة. الرابط العام هيتفعّل بعد الموافقة.'
+                : 'وصل البروفايل للإدارة. هيظهر للأعضاء بعد الموافقة.');
         }
 
-        return redirect('/people/'.$r->user()->id)->with('ok', $out['hidden'] ? 'حفظنا التعديلات والبروفايل لسه مخفي.' : 'تم نشر البروفايل للأعضاء.');
+        $message = $out['public'] ? 'تم نشر البروفايل. تقدر تنسخ الرابط العام من أيقونة المشاركة.' : 'تم نشر البروفايل لأعضاء الموقع فقط.';
+
+        return redirect('/people/'.$r->user()->id)->with('ok', $out['hidden'] ? 'حفظنا التعديلات والبروفايل لسه مخفي.' : $message);
+    }
+
+    private function publicFields(User $owner, Request $review, array $profile): array
+    {
+        $options = array_keys(PublicProfile::LABELS + PublicProfile::eligibleLinks($profile['links']));
+        $review->validate([
+            'public_fields' => 'required|array|min:1|max:'.count($options),
+            'public_fields.*' => ['required', 'string', 'distinct', Rule::in($options)],
+        ], [
+            'public_fields.required' => 'اختار البيانات اللي هتظهر على رابطك العام.',
+            'public_fields.*.in' => 'راجع اختيارات المشاركة العامة.',
+        ]);
+        $fields = $review->input('public_fields');
+        ensureThat((bool) array_intersect(['name', 'role', 'bio'], $fields), 'اختار الاسم أو المسمى الوظيفي أو النبذة عشان رابطك العام يعرض بيانات عنك.');
+        if (! $owner->share_slug && $review->filled('slug')) {
+            $review->validate(['slug' => ['string', 'min:3', 'max:48', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', Rule::unique('users', 'share_slug')]],
+                ['slug.*' => 'اختار عنوان متاح من ٣ إلى ٤٨ حرف إنجليزي صغير أو رقم، وممكن تفصل بينهم بشرطة.']);
+            $owner->share_slug = $review->input('slug');
+        }
+
+        return array_values($fields);
     }
 
     // Both entry points hold the account and draft locks. Only the review
@@ -376,7 +411,7 @@ class Profile extends Controller
         if (! $active) {
             abort_unless($review, 403);
             ensureThat(! $automatic || $review->input('membership_mode') === 'automatic', 'القبول بقى تلقائي. راجع موافقتك على النشر الفوري وحاول تاني.');
-            $review->validate(['consent' => 'accepted'], ['consent.accepted' => 'وافق على نشر بروفايلك للأعضاء.']);
+            $review->validate(['consent' => 'accepted'], ['consent.accepted' => 'راجع اختيارك ووافق على نشر البروفايل.']);
         }
         $p = $data['profile'];
         $p['links'] = collect($p['links'] ?? [])->filter(fn ($link) => filled($link['url']))->map(fn ($link) => ['label' => $link['label'] ?: 'Website', 'url' => $link['url'], 'access' => $link['access']])->values()->all();
@@ -404,6 +439,21 @@ class Profile extends Controller
             $u->hidden = false;
             $u->available = $review->boolean('available');
         }
+        // An application in manual review has no public URL until acceptance.
+        unset($p['public_on_approval']);
+        if ($review?->has('audience')) {
+            $fields = [];
+            if ($review->input('audience') === 'public' && ! $u->hidden) {
+                $fields = $u->shareUrl() ? $u->share_fields : $this->publicFields($u, $review, $p);
+            }
+            if ($u->state === 'pending') {
+                if ($fields) {
+                    $p['public_on_approval'] = $fields;
+                }
+            } else {
+                PublicProfile::setAudience($u, $fields);
+            }
+        }
         $u->profile = $p;
         $u->save();
         if ($neededMobile) {
@@ -426,6 +476,9 @@ class Profile extends Controller
             recordAction('قبول عضوية تلقائي', $u->id);
         }
 
-        return ['active' => $active || $automatic, 'hidden' => $u->hidden, 'obsolete' => $obsolete];
+        return [
+            'active' => $active || $automatic, 'hidden' => $u->hidden, 'obsolete' => $obsolete,
+            'public' => (bool) $u->shareUrl() || ! empty($p['public_on_approval']),
+        ];
     }
 }

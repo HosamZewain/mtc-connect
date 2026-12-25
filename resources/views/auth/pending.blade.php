@@ -11,6 +11,7 @@
 <h1>طلبك قيد المراجعة</h1>
 @if($me->p('submitted_at'))<small>تاريخ التقديم · {{startsOn($me->p('submitted_at'))}}</small>@endif
 </div></div>
+<p>{{ $me->p('public_on_approval') ? 'اخترت النشر العام. رابطك هيتفعّل تلقائيًا بعد قبول العضوية بالبيانات اللي حدّدتها.' : 'بعد الموافقة، بروفايلك هيظهر لأعضاء الموقع فقط.' }}</p>
 <p>@if($me->p('submitted_at') && \Carbon\Carbon::parse($me->p('submitted_at'))->addDay()->isPast())
 المراجعة عادة بتخلص خلال يوم. طلبك أخد وقت أطول ولسه مع الإدارة، ومش محتاج تقدّمه تاني.
 @else
@@ -24,7 +25,7 @@
 @csrf
 <input type="hidden" name="revision" value="{{$revision}}">
 <div class="spread"><h2>كمّل بروفايلك وإنت مستني</h2><span class="tag" id="draft-label" role="status">اختياري</span></div>
-<p>تقدر تغيّر صورتك ومهاراتك من غير ما تعيد تقديم الطلب. بروفايلك هيظهر للأعضاء بعد الموافقة.</p>
+<p>تقدر تغيّر صورتك ومهاراتك من غير ما تعيد تقديم الطلب. لو اخترت مشاركة الصورة أو المهارات، هتظهر آخر نسخة منها بعد القبول.</p>
 <div class="line">@include('partials.avatar',['person'=>$me])
 <label class="flex">الصورة الشخصية<input type="file" name="picture" accept="image/jpeg,image/png,image/webp"></label></div>
 <small>JPG أو PNG أو WebP لحد 3 MB. لو سيبت الاختيار فاضي صورتك الحالية هتفضل زي ما هي.</small>
