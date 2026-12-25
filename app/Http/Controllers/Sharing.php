@@ -30,7 +30,7 @@ final class Sharing extends Controller
                 } else {
                     ensureThat(! $owner->hidden, 'أظهر بروفايلك في دليل الأعضاء الأول.');
                     $allowed = array_keys(PublicProfile::LABELS + PublicProfile::links($owner));
-                    $r->validate(['fields' => 'required|array|min:1|max:28', 'fields.*' => ['required', 'string', 'distinct', Rule::in($allowed)]], ['fields.required' => 'اختار معلومة واحدة على الأقل للمشاركة.', 'fields.*.in' => 'راجع البيانات والروابط المتاحة للمشاركة.']);
+                    $r->validate(['fields' => 'required|array|min:1|max:'.count($allowed), 'fields.*' => ['required', 'string', 'distinct', Rule::in($allowed)]], ['fields.required' => 'اختار معلومة واحدة على الأقل للمشاركة.', 'fields.*.in' => 'راجع البيانات والروابط المتاحة للمشاركة.']);
                     if (! $owner->share_slug) {
                         $r->validate(['slug' => ['nullable', 'string', 'min:3', 'max:48', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', Rule::unique('users', 'share_slug')]], ['slug.*' => 'اختار عنوان متاح من 3 إلى 48 حرف إنجليزي صغير أو رقم، وممكن تفصل بينهم بشرطة.']);
                         $owner->share_slug = $r->input('slug') ?: 'member-'.Str::lower(Str::random(14));
@@ -83,10 +83,12 @@ final class Sharing extends Controller
     {
         abort_if(auth()->check() && auth()->user()->state !== 'active', 404);
         $owner = $this->owner($slug);
-        $path = PublicProfile::photo($owner, $slot === 'cover' ? 'cover' : 'picture');
+        $path = $slot === 'work'
+            ? PublicProfile::workImage($owner, $version)
+            : PublicProfile::photo($owner, $slot === 'cover' ? 'cover' : 'picture');
         abort_unless($path && PublicProfile::imageUrl($owner, $slot, $path) === url("/u/$slug/$slot-$version.jpg"), 404);
 
-        return response(ShareImage::jpeg($path, $slot), 200, [
+        return response(ShareImage::jpeg($path, $slot === 'work' ? 'cover' : $slot), 200, [
             'Content-Type' => 'image/jpeg', 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store',
             'X-Robots-Tag' => $owner->share_indexed ? 'index' : 'noindex, noimageindex',
         ]);

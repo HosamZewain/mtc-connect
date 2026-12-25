@@ -30,8 +30,9 @@
         ->unique()->filter(fn($level)=>$memberPreview?$level==='members':$me->allowsAudience($person,$level));
     $socials = collect($person->p('links',[]))->filter(fn($social)=>$audiences->containsStrict($social['access']));
     $showCv = $person->p('cv') && $audiences->containsStrict($person->p('cv_access'));
-    $hasSidebar=$connected || $expertise->isNotEmpty() || $badges->isNotEmpty() || $time || $showCv;
-    $hasMain=$items->isNotEmpty() || $own || $bio || $works->isNotEmpty() || $opportunities->total() || $companies->total() || $attended->isNotEmpty();
+    $hasSidebar=$connected || $groups->isNotEmpty() || $badges->isNotEmpty() || $time || $showCv;
+    $hasCompanies=$companies->total()>0;
+    $hasMain=$expertise->isNotEmpty() || $own || $bio || $works->isNotEmpty() || $opportunities->total() || $hasCompanies || $registrations->isNotEmpty();
 @endphp
 
 @section('profile-before')
@@ -81,36 +82,7 @@
 @endsection
 
 @section('contributions')
-@if($works->isNotEmpty() || $own)
-<section class="panel stack" id="work"><div class="spread"><h2><span class="section-icon">{{mtcIcon('images')}}</span>نماذج الأعمال</h2>
-@if($own)<a href="/profile/work" class="textlink">{{mtcIcon('plus')}} {{$works->isEmpty()?'أضف عمل':'إدارة الأعمال'}}</a>@endif</div>
-@if($works->isNotEmpty())
-<div class="work-grid">
-@foreach($works as $work)
-<article>
-<a href="{{$work->url ?: '/people/'.$person->id.'/work/'.$work->id.'?v='.imageVersion($work->image)}}" target="_blank" rel="noopener noreferrer nofollow">
-<img loading="lazy" alt="{{$work->title}}" src="/people/{{$person->id}}/work/{{$work->id}}?v={{imageVersion($work->image)}}">
-<div class="spread"><bdi>{{$work->title}}</bdi> {{mtcIcon('arrow-up-left')}}</div></a>
-@if($own)<small>{{audienceName($work->access)}}</small>@endif
-</article>
-@endforeach
-</div>
-@endif
-</section>
-@endif
 @include('people.contributions')
-@if($attended->isNotEmpty())
-<section class="panel stack past-events">
-    <h2><span class="section-icon">{{mtcIcon('calendar-check')}}</span>لقاءات المجتمع @if($attended->isNotEmpty())<span class="tag">{{MemberProfile::number($attended->count())}}</span>@endif</h2>
-    @foreach($attended as $event)
-    <a class="past-event" href="/events/{{$event->id}}">
-        @if($event->cover)<img loading="lazy" src="/events/{{$event->id}}/cover?v={{imageVersion($event->cover)}}" alt="">@endif
-        <span><strong>{{$event->title}}</strong><small><time datetime="{{substr($event->starts,0,10)}}">{{memberDate($event->starts)}}</time> · {{$event->place}}</small></span>
-        {{mtcIcon('arrow-left')}}
-    </a>
-    @endforeach
-</section>
-@endif
 @endsection
 
 @section('contact-info')

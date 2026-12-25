@@ -11,7 +11,7 @@ class MemberHomeTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_only_member_home_uses_the_sidebar_and_live_controls(): void
+    public function test_member_pages_share_navigation_while_guest_and_preview_keep_the_public_header(): void
     {
         $this->get('/')->assertOk()->assertSee('hero-copy')->assertDontSee('hub-rail')->assertDontSee('member-home.css');
         $member = User::factory()->create(['state' => 'active', 'name' => 'Sample Member', 'hidden' => false]);
@@ -24,7 +24,11 @@ class MemberHomeTest extends TestCase
                 ->assertSee('لسه مفيش مناسبات جاية')->assertDontSee('hub-featured')
                 ->assertDontSee('hero-copy')->assertDontSee('لوحة الإدارة');
         }
-        $this->get('/people')->assertOk()->assertDontSee('hub-rail')->assertDontSee('member-home.css');
+        foreach (['/people', '/people/'.$member->id, '/events', '/companies', '/opportunities', '/connections', '/profile', '/settings', '/alerts'] as $path) {
+            $response = $this->get($path)->assertOk()->assertSee('hub-rail')->assertSee('member-home.css')
+                ->assertSee('hub-mobile')->assertSee('hub-toolbar')->assertDontSee('class="top"', false);
+            $this->assertSame(1, substr_count($response->getContent(), 'class="alert-menu"'));
+        }
         $this->actingAs(User::factory()->create(['state' => 'active', 'super' => true]));
         $this->get('/home')->assertSee('لوحة الإدارة');
         $this->get('/admin/preview')->assertOk()->assertSee('hero-copy')->assertDontSee('hub-rail');

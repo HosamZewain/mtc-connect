@@ -1216,7 +1216,7 @@ class CommunityTest extends TestCase
         $this->post('/profile', compact('revision', 'links') + ['tab' => 'links'])->assertSessionHasErrors('links.0.type');
     }
 
-    public function test_profile_facts_and_attended_meetups_only_include_finished_confirmed_public_events()
+    public function test_profile_shows_published_registrations_in_time_order_with_waitlist_only_for_the_owner()
     {
         $a = $this->user(['joined_at' => '2025-06-05 12:30:00', 'profile' => ['role' => 'CTO', 'city' => 'المنصورة', 'years' => 15, 'bio' => 'خبرة في التدريب']]);
         $b = $this->user();
@@ -1238,11 +1238,12 @@ class CommunityTest extends TestCase
             }
         }
         foreach ([$a, $b] as $viewer) {
-            $this->actingAs($viewer)->get('/people/'.$a->id)->assertOk()->assertSee('المسمى الوظيفي')->assertSee('تاريخ الانضمام')
+            $page = $this->actingAs($viewer)->get('/people/'.$a->id)->assertOk()->assertSee('المسمى الوظيفي')->assertSee('تاريخ الانضمام')
                 ->assertSee('٥ يونيو ٢٠٢٥')->assertSee('سنوات الخبرة')->assertSee('نبذة')
-                ->assertSeeInOrder(['لقاءات المجتمع', 'انتهى اليوم', 'لقاء أقدم'])->assertSee('href="/events/1"', false)
-                ->assertDontSee('مستمر الآن')->assertDontSee('لقاء قادم')->assertDontSee('انتظار فقط')
+                ->assertSeeInOrder(['مناسبات مسجّل فيها', 'مستمر الآن', 'لقاء قادم', 'انتهى اليوم', 'لقاء أقدم'])->assertSee('href="/events/1"', false)
+                ->assertSee('data-phase-filter="next"', false)->assertSee('data-phase-filter="past"', false)
                 ->assertDontSee('لقاء ملغي')->assertDontSee('لقاء غير منشور')->assertDontSee('تسجيل ملغي');
+            $viewer->is($a) ? $page->assertSee('انتظار فقط') : $page->assertDontSee('انتظار فقط');
         }
         $this->get('/people/'.$b->id)->assertDontSee('انتهى اليوم');
         $this->travel(61)->minutes();
@@ -1770,17 +1771,17 @@ class CommunityTest extends TestCase
         $this->actingAs($owner)->get($path)->assertOk()->assertSee('شوفه زي الأعضاء')->assertSee('صورة شخصية')->assertSee('Private request')->assertSee('private.example.org');
         $this->get($path.'?preview=1')->assertOk()->assertSee('معاينة لعضو')->assertDontSee('Private request')->assertDontSee('private.example.org')->assertDontSee('مشاهدات البروفايل')->assertDontSee('إرسال طلب التواصل');
         $page = $this->actingAs($visitor)->get($path)->assertOk()
-            ->assertSeeInOrder(['ندى أحمد', 'Senior Product Designer', 'المنصورة', '٨ سنين خبرة', 'أقدر أقدم إيه؟', 'اطلب الخدمة دي', 'نبذة', 'تاريخ الانضمام'])
+            ->assertSeeInOrder(['ندى أحمد', 'Senior Product Designer', 'المنصورة', '٨ سنين خبرة', 'تاريخ الانضمام', 'نظرة عامة', 'نبذة', 'الخبرة والمهارات', 'أقدر أساعدك في إيه؟', 'اطلب الخدمة دي'])
             ->assertSee('بينكم اهتمام مشترك')->assertSee('data-reason="طلب خدمة · مراجعة تصميم', false)->assertSee('mobile-connect')
-            ->assertSee('brand-linkedin')->assertSee('brand-behance')->assertDontSee('عرض الكل')->assertDontSee('لقاءات المجتمع')
+            ->assertSee('brand-linkedin')->assertSee('brand-behance')->assertDontSee('عرض الكل')->assertDontSee('مناسبات مسجّل فيها')
             ->assertDontSee('private.example.org')->assertDontSee('Private request')->assertDontSee('نماذج الأعمال');
         $sidebar = Str::between($page->getContent(), 'class="stack profile-sidebar"', '</aside>');
         $this->assertStringNotContainsString('<details', $sidebar);
-        $this->assertSame(7, substr_count(Str::between($sidebar, 'class="expertise-skill"', '</dd>'), '<bdi'));
+        $this->assertSame(7, substr_count(Str::between($page->getContent(), 'class="expertise-skill"', '</dd>'), '<bdi'));
         $this->get($path.'?preview=1')->assertDontSee('معاينة لعضو')->assertDontSee('private.example.org');
     }
 
-    public function test_sidebar_shows_time_then_all_expertise_and_authorized_contact_details()
+    public function test_all_expertise_appears_in_overview_with_time_and_authorized_contact_details_in_sidebar()
     {
         $profile = ['time' => 'مساء الخميس', 'links' => [
             ['label' => 'GitHub', 'url' => 'https://github.com/contacts-only', 'access' => 'contacts'],
@@ -1797,12 +1798,12 @@ class CommunityTest extends TestCase
             ->assertDontSee($owner->email)->assertDontSee('contacts-only')->assertDontSee('hidden.example.org');
         DB::table('connections')->insert(['sender' => $owner->id, 'recipient' => $viewer->id, 'pair' => pairKey($viewer->id, $owner->id), 'state' => 'accepted', 'reason' => 'Work', 'message' => 'Sample private message', 'created_at' => now()]);
         $page = $this->get($path)->assertOk()->assertSee('github.com/contacts-only')->assertDontSee('hidden.example.org')
-            ->assertSeeInOrder(['class="stack profile-sidebar"', 'وقت مناسب للتعاون', 'مساء الخميس', 'الخبرة والمهارات',
+            ->assertSeeInOrder(['الخبرة والمهارات',
                 'class="expertise-skill"', 'class="expertise-specialty"', 'class="expertise-field"', 'class="expertise-industry"',
-                'id="contact-info"', 'wa.me/201012345678', 'mailto:'.$owner->email, '</aside>'], false);
+                'class="stack profile-sidebar"', 'وقت مناسب للتعاون', 'مساء الخميس', 'id="contact-info"', 'wa.me/201012345678', 'mailto:'.$owner->email, '</aside>'], false);
         $sidebar = Str::between($page->getContent(), 'class="stack profile-sidebar"', '</aside>');
         $this->assertStringNotContainsString('<details', $sidebar);
-        $this->assertSame(8, substr_count($sidebar, '<bdi class="tag">'));
+        $this->assertSame(8, substr_count(Str::between($page->getContent(), '<dl class="expertise">', '</dl>'), '<bdi class="tag">'));
     }
 
     public function test_portfolio_lifecycle_access_and_visibility()
@@ -1894,7 +1895,7 @@ class CommunityTest extends TestCase
             DB::table('companies')->insert($values + ['published' => $published ? json_encode($company) : null, 'pending' => json_encode(['name' => 'Secret company'])]);
         }
         $this->get($path)->assertOk()->assertSeeInOrder(['class="member-role"', 'CTO &amp; Product Engineering Lead', 'class="member-meta"', 'Mansoura', '١٥ سنة خبرة', 'class="member-socials"', 'brand-linkedin', 'brand-facebook', 'https://example.com/demo'], false)
-            ->assertSee('class="stack profile-sidebar"', false)->assertSee('Laravel')
+            ->assertSee('class="stack profile-main"', false)->assertSee('Laravel')
             ->assertSee('Offer-published')->assertSee('Company-published')->assertSee('Cloud')->assertSee('/companies/1/media/published/logo')
             ->assertSee('href="/opportunities/1"', false)->assertSee('href="/companies/1"', false)
             ->assertDontSee('hidden-demo')->assertDontSee('github.com/demo')->assertDontSee('Secret offer')->assertDontSee('Secret company')

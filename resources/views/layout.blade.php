@@ -1,3 +1,19 @@
+@php
+$me=auth()->user();
+$active=$me?->state==='active';
+$browse=$me?->canBrowse();
+$isPublic=request()->is('/','home')||isset($preview);
+$links=['home'=>['الرئيسية','house'],'people'=>['الأعضاء','users'],'companies'=>['الشركات','building-2'],'opportunities'=>['الفرص','briefcase-business'],'events'=>['المناسبات','calendar-days'],'connections'=>['التواصل','messages-square']];
+if($browse && !$active){
+    unset($links['connections']);
+    if($me->state==='pending') $links['status']=['طلبي','clock-3'];
+    else $links['profile']=['بروفايلي','user-round'];
+}
+$memberShell = $browse && !isset($preview);
+$currentSection = ($memberHome ?? false) ? 'home' : request()->segment(1);
+if (request()->routeIs('shared.profile')) $currentSection='people';
+if ($currentSection==='people' && request()->is('people/*') && isset($person) && $me?->is($person)) $currentSection='profile';
+@endphp
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -19,34 +35,20 @@
 <link rel="stylesheet" href="/assets/community.css?v=3">
 @auth<link rel="stylesheet" href="/assets/member-tools.css?v=1">@endauth
 @if(auth()->user()?->canBrowse())<link rel="stylesheet" href="/assets/companies.css?v=1">@endif
-@if($memberHome ?? false)
-<link rel="stylesheet" href="/assets/member-home.css?v=1">
+@if($memberShell)
+<link rel="stylesheet" href="/assets/member-home.css?v=2">
 <script defer src="/assets/member-home.js?v=1"></script>
 @endif
 </head>
-@php
-$me=auth()->user();
-$active=$me?->state==='active';
-$browse=$me?->canBrowse();
-$isPublic=request()->is('/','home')||isset($preview);
-$links=['home'=>['الرئيسية','house'],'people'=>['الأعضاء','users'],'companies'=>['الشركات','building-2'],'opportunities'=>['الفرص','briefcase-business'],'events'=>['المناسبات','calendar-days'],'connections'=>['التواصل','messages-square']];
-if($browse && !$active){
-    unset($links['connections']);
-    if($me->state==='pending') $links['status']=['طلبي','clock-3'];
-    else $links['profile']=['بروفايلي','user-round'];
-}
-@endphp
-<body class="{{ ($memberHome ?? false)?'dashboard':($isPublic?'landing':'app') }} {{ $browse?'member':'' }}">
+<body class="{{ $memberShell?'dashboard':($isPublic?'landing':'app') }} {{ $browse?'member':'' }}">
 <a class="skip" href="#content">انتقل للمحتوى</a>
 @if(isset($preview))<div class="banner">معاينة خاصة للصفحة · <a href="/admin/site">الرجوع للمحرر</a></div>@endif
-@if($memberHome ?? false)
+@if($memberShell)
 @include('partials.home-nav')
 @else
 <header class="top"><div class="wrap bar">
 <a href="/" class="logo" dir="ltr"><img src="/assets/mark.svg?v=dtc1" alt="DTC" width="64" height="42"><b>Connect</b></a>
-@if($browse&&!isset($preview))
-<nav class="navigation" aria-label="التنقل الرئيسي">@foreach($links as $href=>[$label,$icon])<a href="{{$href==='home'?'/':'/'.$href}}" @if(request()->is($href,$href.'/*')||($href==='home'&&request()->is('/'))) aria-current="page" @endif @class(['here'=>request()->is($href,$href.'/*')||($href==='home'&&request()->is('/'))])>{{mtcIcon($icon)}} {{$label}}</a>@endforeach</nav>
-@elseif($isPublic)
+@if($isPublic)
 <nav class="publiclinks"><a href="#intro">الرئيسية</a><a href="#members">الأعضاء</a><a href="/events">المناسبات</a> @if($site['gallery']['visible']&&$site['photos'])<a href="#gallery">لقاءاتنا</a>@endif @if($site['join']['visible'])<a href="#join">عن المجتمع</a>@endif</nav>
 @endif
 @php($eventReturn=request()->routeIs('events.show')?'?event='.request()->route('id'):'')
@@ -65,11 +67,14 @@ if($browse && !$active){
 <a href="/settings">إعدادات الحساب</a><form method="post" action="/logout">@csrf<button class="plain danger">{{mtcIcon('log-out')}} تسجيل خروج</button></form></div></details>
 @else
 @if(!request()->is('login'))<a href="/login{{$eventReturn}}" class="loginlink">تسجيل الدخول</a>@endif
-@if(!request()->is('register'))<a class="btn" href="/register{{$eventReturn}}">{{$site['cta']??'انضم للمجتمع'}} {{mtcIcon('arrow-up-left')}}</a>@endif
+@if(!request()->is('register') && !request()->routeIs('shared.profile'))<a class="btn" href="/register{{$eventReturn}}">{{$site['cta']??'انضم للمجتمع'}} {{mtcIcon('arrow-up-left')}}</a>@endif
 @endif
 </div></div></header>
 @endif
-<main id="content" class="{{ $isPublic?'':'wrap main' }}">
+<main id="content" class="{{ $memberShell ? 'main hub-content' : ($isPublic?'':'wrap main') }}">
+@if($memberShell && !($memberHome ?? false))
+    @include('partials.member-toolbar')
+@endif
 @if(session('ok'))<div class="notice wrap" role="status">{{mtcIcon('circle-check')}} {{session('ok')}}</div>@endif
 @php($globalErrors=collect($errors->messages())->except(old('connect_form')?['reason','message']:(old('interest_form')?['message']:(request()->is('profile')&&request('tab','basics')==='basics'?['whatsapp']:[])))->flatten()->all())
 @if($globalErrors)<div class="notice error wrap" role="alert">@foreach($globalErrors as $error)<div>{{$error}}</div>@endforeach</div>@endif
@@ -86,7 +91,7 @@ if($browse && !$active){
 @endif
 @yield('content')
 </main>
-@unless($memberHome ?? false)
+@unless($memberShell)
 <footer><div class="wrap bar"><b dir="ltr">DTC Connect © {{date('Y')}}</b><span>Delta Tech Community</span><a href="/">صفحة المجتمع</a></div></footer>
 @endunless
 @stack('scripts')

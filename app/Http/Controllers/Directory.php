@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Support\CommunityStats;
 use App\Support\MemberProfile;
 use App\Support\MemberSearch;
+use App\Support\ProfileEvents;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -91,12 +92,7 @@ class Directory extends Controller
         $link = $viewer->connection($person);
         $retry = ! $link && ! $person->is($viewer) ? Social::retryAt($viewer, $person) : null;
 
-        $attended = DB::table('rsvps')->join('events', 'events.id', '=', 'rsvps.event_id')
-            ->where('rsvps.user_id', $person->id)->where('rsvps.state', 'confirmed')
-            ->where('events.state', 'published')->where('events.ends', '<=', now())
-            ->orderByDesc('events.starts')->orderByDesc('events.id')
-            ->get(['events.id', 'events.title', 'events.place', 'events.starts', 'events.cover']);
-
+        $registrations = ProfileEvents::registrations($person, $own);
         $terms = DB::table('terms')->where('state', 'active')->pluck('label', 'id');
         $works = Portfolio::visible($person, $own, $link?->state === 'accepted')->get();
         $network = MemberProfile::network($viewer, $person, $memberPreview);
@@ -116,7 +112,7 @@ class Directory extends Controller
 
         $pendingSections = $own ? ProfileDraft::pendingSections($person) : [];
 
-        return view('people.show', compact('pendingSections', 'attended', 'person', 'link', 'retry', 'items', 'terms', 'works', 'own', 'memberPreview', 'network', 'opportunities', 'companies'));
+        return view('people.show', compact('pendingSections', 'registrations', 'person', 'link', 'retry', 'items', 'terms', 'works', 'own', 'memberPreview', 'network', 'opportunities', 'companies'));
     }
 
     public function file(Request $r, User $person, string $slot)

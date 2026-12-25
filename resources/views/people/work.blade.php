@@ -16,6 +16,9 @@
 <label>رابط العمل (اختياري)<input type="url" dir="ltr" placeholder="https://…" name="url" maxlength="500" value="{{old('url',$edit?->url)}}"></label>
 <label>مين يشوف العمل؟
 <select name="access">@foreach(config('mtc.audience') as $access=>$label)<option value="{{$access}}" @selected(old('access',$edit?->access??'members')===$access)>{{$label}}</option>@endforeach</select></label>
+@if(in_array('works', $me->share_fields??[], true))
+<p class="notice">الأعمال المتاحة للأعضاء هتظهر كمان على رابطك العام. <a href="/settings#sharing">تعديل المشاركة العامة</a></p>
+@endif
 <small>التغييرات بتظهر فور الحفظ حسب الخصوصية اللي اخترتها. تقدر تضيف لحد ١٢ عمل.</small>
 <div class="row"><button>{{mtcIcon('circle-check')}} حفظ العمل</button>@if($edit)<a href="/profile/work">إلغاء التعديل</a>@endif</div>
 </form>

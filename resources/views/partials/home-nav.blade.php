@@ -1,4 +1,8 @@
 @php
+    $hasPendingRequests = $active && (isset($requests) ? $requests->isNotEmpty() :
+        DB::table('connections')->where(['recipient'=>$me->id,'state'=>'pending'])
+            ->whereIn('sender', \App\Models\User::visible($me)->select('id'))->exists());
+    $accountPath = $currentSection === 'profile' && !request()->is('profile/work*') && $active ? '/people/'.$me->id : '/'.request()->path();
     $accountLinks = $active
         ? [['/people/'.$me->id,'بروفايلي','circle-user-round'],['/profile/work','نماذج أعمالي','images']]
         : [['/status','حالة العضوية','clock-3']];
@@ -18,9 +22,9 @@
             @foreach(['home','people','companies','events','opportunities','connections'] as $key)
                 @isset($links[$key])
                     @php([$label,$icon]=$links[$key])
-                    <a href="{{$key==='home'?'/':'/'.$key}}" title="{{$label}}" aria-label="{{$label}}" @if($key==='home') aria-current="page" @endif>
+                    <a href="{{$key==='home'?'/':'/'.$key}}" title="{{$label}}" aria-label="{{$label}}" @if($key===$currentSection) aria-current="page" @endif>
                         {{mtcIcon($icon)}}<span>{{$label}}</span>
-                        @if($key==='connections' && $requests->isNotEmpty())<i class="hub-dot" title="طلبات تواصل جديدة"></i>@endif
+                        @if($key==='connections' && $hasPendingRequests)<i class="hub-dot" title="طلبات تواصل جديدة"></i>@endif
                     </a>
                 @endisset
             @endforeach
@@ -28,7 +32,7 @@
         <h3>حسابي</h3>
         <nav aria-label="روابط حسابي">
             @foreach($accountLinks as [$href,$label,$icon])
-                <a href="{{$href}}" title="{{$label}}" aria-label="{{$label}}">{{mtcIcon($icon)}}<span>{{$label}}</span></a>
+                <a href="{{$href}}" title="{{$label}}" aria-label="{{$label}}" @if($href===$accountPath) aria-current="page" @endif>{{mtcIcon($icon)}}<span>{{$label}}</span></a>
             @endforeach
         </nav>
     </div>
@@ -53,7 +57,7 @@
 <nav class="hub-mobile" aria-label="القائمة السريعة">
     @foreach(['home','people','events','opportunities'] as $key)
         @php([$label,$icon]=$links[$key])
-        <a href="{{$key==='home'?'/':'/'.$key}}" @if($key==='home') aria-current="page" @endif>{{mtcIcon($icon)}}{{$label}}</a>
+        <a href="{{$key==='home'?'/':'/'.$key}}" @if($key===$currentSection) aria-current="page" @endif>{{mtcIcon($icon)}}{{$label}}</a>
     @endforeach
     <button type="button" aria-controls="hub-rail" aria-expanded="false">{{mtcIcon('menu')}}المزيد</button>
 </nav>

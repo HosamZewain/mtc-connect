@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Company;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -13,6 +14,7 @@ final class PublicProfile
         'city' => 'المدينة', 'years' => 'سنوات الخبرة', 'joined' => 'تاريخ الانضمام', 'time' => 'وقت التعاون',
         'field' => 'المجالات', 'specialty' => 'التخصصات', 'skill' => 'المهارات', 'industry' => 'القطاعات',
         'offer' => 'أقدر أقدم إيه؟', 'need' => 'بدور على إيه؟', 'badges' => 'الشارات', 'cover' => 'صورة الغلاف',
+        'registrations' => 'المناسبات المؤكدة', 'works' => 'نماذج الأعمال المتاحة للأعضاء', 'companies' => 'الشركات المنشورة',
     ];
 
     public static function links(User $owner): array
@@ -35,6 +37,18 @@ final class PublicProfile
         }
 
         return $path;
+    }
+
+    public static function workImage(User $owner, string $version): ?string
+    {
+        if (! in_array('works', $owner->share_fields ?? [], true)) {
+            return null;
+        }
+
+        return DB::table('portfolio_items')->where(['user_id' => $owner->id, 'access' => 'members'])
+            ->pluck('image')->first(fn ($path) => str_starts_with($path, 'people/'.$owner->id.'/work/')
+                && self::imageUrl($owner, 'work', $path) === url("/u/{$owner->share_slug}/work-$version.jpg")
+                && Storage::disk('local')->exists($path));
     }
 
     public static function imageUrl(User $owner, string $slot, string $path): string
@@ -81,6 +95,24 @@ final class PublicProfile
             if (isset($allowed[$side])) {
                 $fields[$side] = DB::table('listings')->where(['user_id' => $owner->id, 'side' => $side, 'private' => false, 'active' => true])->get(['kind', 'payment', 'description']);
             }
+        }
+
+        if (isset($allowed['registrations'])) {
+            $fields['registrations'] = ProfileEvents::registrations($owner);
+        }
+        if (isset($allowed['works'])) {
+            $fields['works'] = DB::table('portfolio_items')->where(['user_id' => $owner->id, 'access' => 'members'])
+                ->latest('id')->get(['title', 'url', 'image'])
+                ->filter(fn ($work) => str_starts_with($work->image, 'people/'.$owner->id.'/work/'))
+                ->map(fn ($work) => (object) [
+                    'title' => $work->title, 'url' => $work->url,
+                    'imageUrl' => self::imageUrl($owner, 'work', $work->image),
+                ]);
+        }
+        if (isset($allowed['companies'])) {
+            $fields['companies'] = Company::where('user_id', $owner->id)->whereNotNull('published')->where('state', '!=', 'archived')
+                ->latest('published_at')->latest('id')->get(['published'])
+                ->map(fn ($company) => array_intersect_key($company->published, array_flip(['name', 'city', 'specialties'])));
         }
 
         return $fields;

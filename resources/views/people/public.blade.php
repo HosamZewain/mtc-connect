@@ -19,8 +19,12 @@
     $titles = collect(\App\Support\PublicProfile::LABELS)->only(['skill','specialty','field','industry']);
     $expertise = collect(['skill','specialty','field','industry'])
         ->mapWithKeys(fn($key) => [$key => $profile[$key] ?? []])->filter();
-    $hasMain = $groups->isNotEmpty() || $bio;
-    $hasSidebar = $expertise->isNotEmpty() || $badges->isNotEmpty() || $time;
+    $registrations = $profile['registrations'] ?? collect();
+    $works = $profile['works'] ?? collect();
+    $companies = $profile['companies'] ?? collect();
+    $hasCompanies = $companies->isNotEmpty();
+    $hasMain = $expertise->isNotEmpty() || $bio || $registrations->isNotEmpty() || $works->isNotEmpty() || $hasCompanies;
+    $hasSidebar = $groups->isNotEmpty() || $badges->isNotEmpty() || $time;
 @endphp
 
 @section('portrait')
@@ -38,4 +42,23 @@
 
 @section('profile-after')
 <noscript><a href="{{$shareUrl}}">{{$shareUrl}}</a></noscript>
+@endsection
+
+@section('contributions')
+@if($hasCompanies)
+<section class="panel stack member-posts" id="member-companies">
+    <h2><span class="section-icon">{{mtcIcon('building-2')}}</span>الشركات المضافة <span class="tag">{{\App\Support\MemberProfile::number($companies->count())}}</span></h2>
+    <div class="member-columns">
+    @foreach($companies as $company)
+        <article class="resource">
+            <span class="company-mark">{{mtcIcon('building-2')}}</span>
+            <span><strong><bdi>{{$company['name']}}</bdi></strong>
+                <small>@if(!empty($company['city']))<bdi>{{$company['city']}}</bdi>@endif
+                @foreach(array_slice($company['specialties']??[],0,2) as $specialty)<bdi>{{$specialty}}</bdi>@endforeach</small>
+            </span>
+        </article>
+    @endforeach
+    </div>
+</section>
+@endif
 @endsection
