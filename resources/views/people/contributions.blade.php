@@ -2,10 +2,12 @@
     use App\Support\MemberProfile;
 @endphp
 @foreach(['opportunities'=>$opportunities,'companies'=>$companies] as $type=>$entries)
-@php($total=$publicView?$entries->count():$entries->total())
+@php
+    $total = $publicView ? $entries->count() : $entries->total();
+    $isOpportunity = $type === 'opportunities';
+    $title = $isOpportunity ? ($own ? 'فرص نشرتها' : 'الفرص المنشورة') : ($own ? 'شركات أضفتها' : 'الشركات المضافة');
+@endphp
 @continue(!$total)
-@php($isOpportunity=$type==='opportunities')
-@php($title=$isOpportunity?($own?'فرص نشرتها':'الفرص المنشورة'):($own?'شركات أضفتها':'الشركات المضافة'))
 <section class="panel stack member-posts" id="member-{{$type}}">
     <div class="spread">
         <h2><span class="section-icon">{{mtcIcon($isOpportunity?'briefcase-business':'building-2')}}</span>{{$title}} <span class="tag">{{MemberProfile::number($total)}}</span></h2>
