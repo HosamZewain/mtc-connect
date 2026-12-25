@@ -2,7 +2,7 @@
 $enabled=(bool)$me->shareUrl();
 $fromProfile=$fromProfile??false;
 $failed=old('sharing')==='yes';
-$selected=$failed?(array)old('fields',[]):($me->share_fields??[]);
+$selected=$failed?(array)old('fields',[]):($me->share_fields??\App\Support\PublicProfile::PROFESSIONAL_FIELDS);
 @endphp
 <section class="panel stack" id="{{$fromProfile?'profile-options':'sharing'}}">
 @unless($fromProfile)
@@ -40,7 +40,7 @@ $selected=$failed?(array)old('fields',[]):($me->share_fields??[]);
 @foreach(\App\Support\PublicProfile::links($me) as $key=>$link)
 <label class="check"><input type="checkbox" name="fields[]" value="{{$key}}" @checked(in_array($key,$selected,true))><span><bdi>{{$link['label']}}</bdi> · <bdi>{{$link['url']}}</bdi></span></label>
 @endforeach
-<p class="small">لو اخترت المناسبات، هيظهر تسجيلك المؤكد في اللقاءات الجاية والسابقة. اختيار الأعمال بيشارك صور وروابط الأعمال المتاحة للأعضاء، واختيار الشركات بيعرض أسماءها ومدنها وتخصصاتها. ملخص الفرصة بيعرض العنوان والنوع والمقابل وتاريخ النشر طول ما الفرصة مفتوحة. الانتظار وبيانات التواصل والـCV والطلبات الخاصة أو المتوقفة مش بتظهر. راجع النصوص والروابط والصور اللي اخترتها قبل النشر.</p>
+<p class="small">مع النشر العام هتظهر تلقائيًا المناسبات المؤكدة، ونماذج الأعمال المتاحة للأعضاء، والشركات المنشورة بشعاراتها، وملخصات الفرص المفتوحة. بيانات التواصل والـCV وقائمة الانتظار والأعمال الخاصة مش بتظهر.</p>
 <label class="check"><input type="checkbox" name="featured" value="1" @checked($failed?old('featured'):$me->share_featured)>عرض البروفايل العام ضمن أعضاء الصفحة الرئيسية للزوار</label>
 <label class="check"><input type="checkbox" name="indexed" value="1" @checked($failed?old('indexed'):$me->share_indexed)>السماح بالظهور في محركات البحث زي Google</label>
 </div>

@@ -1,7 +1,7 @@
 @extends('layout')
 @push('head')
 <link rel="stylesheet" href="/assets/member.css?v=5">
-<link rel="stylesheet" href="/assets/member-page.css?v=6">
+<link rel="stylesheet" href="/assets/member-page.css?v=7">
 <script defer src="/assets/member-page.js?v=3"></script>
 @endpush
 @section('content')
@@ -102,9 +102,9 @@
 @php($workImage=$publicView?$work->imageUrl:'/people/'.$person->id.'/work/'.$work->id.'?v='.imageVersion($work->image))
 <article>
 <a href="{{$work->url ?: $workImage}}" target="_blank" rel="noopener noreferrer nofollow">
-<img loading="lazy" alt="{{$work->title}}" src="{{$workImage}}">
-<div class="spread"><bdi>{{$work->title}}</bdi> {{mtcIcon('arrow-up-left')}}</div></a>
-@if($own)<small>{{audienceName($work->access)}}</small>@endif
+<img loading="lazy" width="88" height="62" alt="" src="{{$workImage}}">
+<span><bdi>{{$work->title}}</bdi>@if($own)<small>{{audienceName($work->access)}}</small>@endif</span>
+{{mtcIcon('arrow-up-left')}}</a>
 </article>
 @endforeach
 </div>

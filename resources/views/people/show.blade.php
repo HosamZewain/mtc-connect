@@ -84,10 +84,10 @@
             'opportunities' => $hasOpportunities,
             'companies' => $hasCompanies,
         ])->filter()->except($person->share_fields)->keys()
-            ->map(fn($key) => \App\Support\PublicProfile::LABELS[$key]);
+            ->map(fn($key) => \App\Support\PublicProfile::SECTIONS[$key]);
     @endphp
     @if($unshared->isNotEmpty())
-        <p class="small">أقسام عندك مش ظاهرة على الرابط العام<strong> · {{$unshared->implode('، ')}}</strong></p>
+        <p class="small">أقسام عندك مش ظاهرة على الرابط العام<strong> · {{$unshared->implode('، ')}}</strong>. احفظ المشاركة العامة من جديد لإظهارها.</p>
     @endif
 @endif
 @endsection

@@ -35,7 +35,8 @@
                 </small>
             </span>
         @else
-            @if(!$publicView && !empty($info['logo']))<img src="{{$entry->mediaUrl('published','logo')}}" alt="" loading="lazy">
+            @if($publicView && !empty($info['logoUrl']))<img src="{{$info['logoUrl']}}" alt="" loading="lazy" width="48" height="48">
+            @elseif(!$publicView && !empty($info['logo']))<img src="{{$entry->mediaUrl('published','logo')}}" alt="" loading="lazy">
             @else<span class="company-mark">{{mtcIcon('building-2')}}</span>@endif
             <span>
                 <strong><bdi>{{$info['name']}}</bdi></strong>

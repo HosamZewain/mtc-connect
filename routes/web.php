@@ -22,7 +22,7 @@ Route::get('/events', [Events::class, 'index'])->name('events.index');
 Route::get('/events/{id}', [Events::class, 'show'])->whereNumber('id')->name('events.show');
 Route::get('/events/{id}/cover', [Events::class, 'cover'])->whereNumber('id');
 Route::get('/meetups/{id}/cover', [Events::class, 'publicCover'])->whereNumber('id');
-Route::get('/u/{slug}/{slot}-{version}.jpg', [Sharing::class, 'image'])->where(['slug' => '[a-z0-9-]{3,48}', 'slot' => 'card|picture|cover|work', 'version' => '[a-f0-9]{20}']);
+Route::get('/u/{slug}/{slot}-{version}.jpg', [Sharing::class, 'image'])->where(['slug' => '[a-z0-9-]{3,48}', 'slot' => 'card|picture|cover|work|logo', 'version' => '[a-f0-9]{20}']);
 Route::get('/gallery/{name}', [Account::class, 'photo'])->where('name', '[a-zA-Z0-9._-]+');
 Route::middleware('guest')->group(function () {
     foreach (['login', 'register', 'forgot'] as $name) {

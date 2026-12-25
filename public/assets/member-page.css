@@ -34,12 +34,13 @@ body:has(#profile-share[open]){overflow:hidden}
 .request-service:hover{background:#00594f}
 .member-page .resource svg[class^=brand]{width:28px;height:28px}
 .work-grid,.network-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr))}
-.work-grid article{border:1px solid var(--line);border-radius:15px;overflow:hidden;max-width:540px}
-.work-grid a{display:block;color:var(--ink)}
-.work-grid img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block;background:var(--soft)}
-.work-grid .spread{padding:12px;flex-wrap:nowrap}
-.work-grid svg{color:var(--blue)}
-.work-grid small{display:block;padding:0 12px 10px;color:var(--muted)}
+.work-grid article{min-width:0;max-width:480px}
+.work-grid a{display:flex;align-items:center;gap:12px;height:100%;padding:10px;color:var(--ink);border:1px solid var(--line);border-radius:14px}
+.work-grid a:is(:hover,:focus-visible){background:var(--soft);border-color:#85a4f5;text-decoration:none}
+.work-grid img{flex:none;width:clamp(68px,32%,88px);height:auto;aspect-ratio:1.42;object-fit:cover;border-radius:9px;background:var(--soft)}
+.work-grid a>span{flex:1;min-width:0;font-weight:750;overflow-wrap:anywhere;line-height:1.55}
+.work-grid svg{flex:none;color:var(--blue);width:17px}
+.work-grid small{display:block;color:var(--muted);font-weight:500;font-size:12px}
 .network-grid a{border-radius:14px;padding:12px;color:var(--ink);border:1px solid var(--line)}
 .network-grid a:hover{background:var(--soft);text-decoration:none}
 .network-grid small{display:block;color:var(--muted);font-size:13px}

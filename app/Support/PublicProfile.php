@@ -10,16 +10,25 @@ use Illuminate\Support\Str;
 
 final class PublicProfile
 {
+    public const SECTIONS = [
+        'registrations' => 'المناسبات المؤكدة', 'works' => 'نماذج الأعمال المتاحة للأعضاء',
+        'companies' => 'الشركات المنشورة', 'opportunities' => 'ملخصات الفرص المنشورة',
+    ];
+
     public const LABELS = [
         'name' => 'الاسم', 'picture' => 'الصورة الشخصية', 'role' => 'المسمى الوظيفي', 'bio' => 'نبذة عني',
         'city' => 'المدينة', 'years' => 'سنوات الخبرة', 'joined' => 'تاريخ الانضمام', 'time' => 'وقت التعاون',
         'field' => 'المجالات', 'specialty' => 'التخصصات', 'skill' => 'المهارات', 'industry' => 'القطاعات',
         'offer' => 'أقدر أقدم إيه؟', 'need' => 'بدور على إيه؟', 'badges' => 'الشارات', 'cover' => 'صورة الغلاف',
-        'opportunities' => 'ملخصات الفرص المنشورة',
-        'registrations' => 'المناسبات المؤكدة', 'works' => 'نماذج الأعمال المتاحة للأعضاء', 'companies' => 'الشركات المنشورة',
     ];
 
-    // A first public link shares professional details only. Further sections require opt-in.
+    // Only a public publishing decision adds sections. Reading a link or saving a
+    // draft must not broaden the audience of an existing profile.
+    public static function withSections(array $fields): array
+    {
+        return array_values(array_unique([...$fields, ...array_keys(self::SECTIONS)]));
+    }
+
     public const PROFESSIONAL_FIELDS = [
         'name', 'role', 'bio', 'picture', 'cover', 'years', 'skill', 'specialty', 'field', 'industry',
         'joined', 'badges',
@@ -37,10 +46,10 @@ final class PublicProfile
 
         if (! $owner->shareUrl()) {
             $owner->share_slug ??= 'member-'.Str::lower(Str::random(14));
-            $owner->share_fields = array_values($fields);
             $owner->share_indexed = false;
             $owner->share_featured = false;
         }
+        $owner->share_fields = array_values($fields);
     }
 
     public static function links(User $owner): array
@@ -80,6 +89,30 @@ final class PublicProfile
             ->pluck('image')->first(fn ($path) => str_starts_with($path, 'people/'.$owner->id.'/work/')
                 && self::imageUrl($owner, 'work', $path) === url("/u/{$owner->share_slug}/work-$version.jpg")
                 && Storage::disk('local')->exists($path));
+    }
+
+    private static function companies(User $owner)
+    {
+        return Company::where('user_id', $owner->id)->whereNotNull('published')->where('state', '!=', 'archived');
+    }
+
+    private static function logoPath(User $owner, ?string $path): ?string
+    {
+        return $path && dirname($path) === "people/{$owner->id}/companies" && Storage::disk('local')->exists($path)
+            ? $path : null;
+    }
+
+    public static function companyLogo(User $owner, string $version): ?string
+    {
+        if (! in_array('companies', $owner->share_fields ?? [], true)) {
+            return null;
+        }
+
+        $expected = url("/u/{$owner->share_slug}/logo-$version.jpg");
+        $path = self::companies($owner)->toBase()->get(['published->logo as logo'])->pluck('logo')
+            ->first(fn ($path) => is_string($path) && self::imageUrl($owner, 'logo', $path) === $expected);
+
+        return self::logoPath($owner, $path);
     }
 
     public static function imageUrl(User $owner, string $slot, string $path): string
@@ -148,9 +181,16 @@ final class PublicProfile
                 ->map(fn ($row) => (array) $row);
         }
         if (isset($allowed['companies'])) {
-            $fields['companies'] = Company::where('user_id', $owner->id)->whereNotNull('published')->where('state', '!=', 'archived')
+            $fields['companies'] = self::companies($owner)
                 ->latest('published_at')->latest('id')->get(['published'])
-                ->map(fn ($company) => array_intersect_key($company->published, array_flip(['name', 'city', 'specialties'])));
+                ->map(function ($company) use ($owner) {
+                    $info = array_intersect_key($company->published, array_flip(['name', 'city', 'specialties']));
+                    if ($path = self::logoPath($owner, $company->published['logo'] ?? null)) {
+                        $info['logoUrl'] = self::imageUrl($owner, 'logo', $path);
+                    }
+
+                    return $info;
+                });
         }
 
         return $fields;

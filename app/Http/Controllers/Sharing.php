@@ -35,7 +35,7 @@ final class Sharing extends Controller
                         $r->validate(['slug' => ['nullable', 'string', 'min:3', 'max:48', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', Rule::unique('users', 'share_slug')]], ['slug.*' => 'اختار عنوان متاح من 3 إلى 48 حرف إنجليزي صغير أو رقم، وممكن تفصل بينهم بشرطة.']);
                         $owner->share_slug = $r->input('slug') ?: 'member-'.Str::lower(Str::random(14));
                     }
-                    $owner->share_fields = array_values($r->input('fields'));
+                    $owner->share_fields = PublicProfile::withSections($r->input('fields'));
                     $owner->share_indexed = $r->boolean('indexed');
                     $owner->share_featured = $r->boolean('featured');
                     $data = PublicProfile::data($owner);
@@ -83,9 +83,11 @@ final class Sharing extends Controller
     {
         abort_if(auth()->check() && auth()->user()->state !== 'active', 404);
         $owner = $this->owner($slug);
-        $path = $slot === 'work'
-            ? PublicProfile::workImage($owner, $version)
-            : PublicProfile::photo($owner, $slot === 'cover' ? 'cover' : 'picture');
+        $path = match ($slot) {
+            'work' => PublicProfile::workImage($owner, $version),
+            'logo' => PublicProfile::companyLogo($owner, $version),
+            default => PublicProfile::photo($owner, $slot === 'cover' ? 'cover' : 'picture'),
+        };
         abort_unless($path && PublicProfile::imageUrl($owner, $slot, $path) === url("/u/$slug/$slot-$version.jpg"), 404);
 
         return response(ShareImage::jpeg($path, $slot === 'work' ? 'cover' : $slot), 200, [

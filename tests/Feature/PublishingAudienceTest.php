@@ -28,6 +28,7 @@ class PublishingAudienceTest extends TestCase
     private function publish(User $user, string $audience, array $options = [])
     {
         $revision = $this->actingAs($user->refresh())->get('/profile?tab=review')->assertOk()
+            ->assertDontSee('name="public_fields[]" value="registrations"', false)->assertSee('مع النشر العام هتظهر تلقائيًا')
             ->assertSee('لأعضاء الموقع فقط')->assertSee('نشر عام')->viewData('revision');
 
         return $this->post('/profile/publish', $options + compact('revision', 'audience') + [
@@ -51,7 +52,7 @@ class PublishingAudienceTest extends TestCase
         $this->publish($person, 'public')->assertSessionHasNoErrors()->assertRedirect('/people/'.$person->id);
         $url = $person->refresh()->shareUrl();
         $this->assertNotNull($url);
-        $this->assertSame(PublicProfile::PROFESSIONAL_FIELDS, $person->share_fields);
+        $this->assertSame(PublicProfile::withSections(PublicProfile::PROFESSIONAL_FIELDS), $person->share_fields);
         $this->assertFalse($person->share_featured);
         $this->assertFalse($person->share_indexed);
         auth()->logout();
@@ -83,7 +84,7 @@ class PublishingAudienceTest extends TestCase
             $this->assertSame($decision === 'active', (bool) $person->refresh()->shareUrl());
             $this->assertArrayNotHasKey('public_on_approval', $person->profile);
             if ($decision === 'active') {
-                $this->assertSame(['role'], $person->share_fields);
+                $this->assertSame(PublicProfile::withSections(['role']), $person->share_fields);
                 $this->assertSame(url('/u/profile-active'), $person->shareUrl());
                 auth()->logout();
                 $this->get('/u/profile-active')->assertOk()->assertSee('Example role')->assertDontSee('Example bio');
@@ -110,7 +111,7 @@ class PublishingAudienceTest extends TestCase
         $person->forceFill(['share_slug' => 'sample-user', 'share_fields' => ['role'], 'share_indexed' => true, 'share_featured' => true])->save();
         $this->actingAs($person)->get('/profile?tab=review')->assertSee('value="public" required checked', false);
         $this->publish($person, 'public')->assertSessionHasNoErrors();
-        $this->assertSame(['role'], $person->refresh()->share_fields);
+        $this->assertSame(PublicProfile::withSections(['role']), $person->refresh()->share_fields);
         $this->assertTrue($person->share_indexed);
         $this->assertTrue($person->share_featured);
         $this->publish($person, 'members')->assertSessionHasNoErrors();

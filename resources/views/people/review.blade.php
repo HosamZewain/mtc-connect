@@ -62,8 +62,9 @@ $visibleLinks=collect($p['links']??[])->filter(fn($l)=>filled($l['url'])&&$l['ac
         </label>
     </div>
     <div class="audience-summary">
+        <small>مع النشر العام هتظهر تلقائيًا المناسبات المؤكدة، ونماذج الأعمال المتاحة للأعضاء، والشركات المنشورة بشعاراتها، وملخصات الفرص المفتوحة.</small>
         @if($hasPublicLink)
-            <strong>هنحتفظ بإعدادات رابطك العام الحالية</strong>
+            <strong>بياناتك المختارة للرابط العام</strong>
             <p>{{$sharedLabels->implode('، ')}}</p>
             @foreach($sharedLinks as $link)<bdi dir="ltr">{{$link['url']}}</bdi>@endforeach
             <a href="/settings#sharing">تعديل بيانات المشاركة العامة</a>

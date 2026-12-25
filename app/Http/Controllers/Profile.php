@@ -444,7 +444,7 @@ class Profile extends Controller
         if ($review?->has('audience')) {
             $fields = [];
             if ($review->input('audience') === 'public' && ! $u->hidden) {
-                $fields = $u->shareUrl() ? $u->share_fields : $this->publicFields($u, $review, $p);
+                $fields = PublicProfile::withSections($u->shareUrl() ? $u->share_fields : $this->publicFields($u, $review, $p));
             }
             if ($u->state === 'pending') {
                 if ($fields) {

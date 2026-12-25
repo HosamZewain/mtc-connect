@@ -129,7 +129,7 @@ class ProfileActionsTest extends TestCase
                 ->assertDontSee(rawurlencode(url($url)))->assertDontSee('name="from_profile"', false);
         }
         $this->actingAs($owner)->post('/settings/sharing', $input + ['fields' => ['name']])->assertSessionHasErrors('form');
-        $this->assertSame(['role'], $owner->fresh()->share_fields);
+        $this->assertSame(\App\Support\PublicProfile::withSections(['role']), $owner->fresh()->share_fields);
         $this->post('/settings/sharing', [])->assertRedirect('/settings#sharing');
         $this->actingAs($viewer)->get($url)->assertDontSee('data-profile-share')->assertDontSee('public-only');
     }

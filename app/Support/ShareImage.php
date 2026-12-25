@@ -14,13 +14,23 @@ final class ShareImage
         $info = @getimagesize($file);
         abort_unless($info && in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true) && $info[0] * $info[1] <= 24000000, 404);
         $wide = $slot === 'cover';
+        $logo = $slot === 'logo';
         $width = $wide ? min(1200, $info[0]) : 384;
         $height = $wide ? min(900, max(1, round($info[1] * $width / $info[0]))) : 384;
+        if ($logo) {
+            $scale = min(1, 192 / max($info[0], $info[1]));
+            $width = max(1, (int) round($info[0] * $scale));
+            $height = max(1, (int) round($info[1] * $scale));
+        }
         if (class_exists(\Imagick::class)) {
             $img = new \Imagick;
             $img->readImage($file.'[0]');
             $img->autoOrient();
-            if ($wide) {
+            if ($logo) {
+                $img->thumbnailImage(192, 192, true);
+                $img->setImageBackgroundColor('white');
+                $img->setImageAlphaChannel(\Imagick::ALPHACHANNEL_REMOVE);
+            } elseif ($wide) {
                 $img->thumbnailImage(1200, 900, true);
             } else {
                 $img->cropThumbnailImage(384, 384);
@@ -40,8 +50,8 @@ final class ShareImage
             $photo = imagecreatetruecolor($width, $height);
             imagefill($photo, 0, 0, 0xFFFFFF);
             $side = min($info[0], $info[1]);
-            $w = $wide ? $info[0] : $side;
-            $h = $wide ? $info[1] : $side;
+            $w = ($wide || $logo) ? $info[0] : $side;
+            $h = ($wide || $logo) ? $info[1] : $side;
             imagecopyresampled($photo, $source, 0, 0, intdiv($info[0] - $w, 2), intdiv($info[1] - $h, 2), $width, $height, $w, $h);
         }
         if ($slot === 'card') {
