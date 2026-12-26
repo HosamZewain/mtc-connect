@@ -20,6 +20,7 @@ Route::get('/sitemap.xml', [Sharing::class, 'sitemap']);
 Route::get('/u/{slug}', [Sharing::class, 'show'])->where('slug', '[a-z0-9-]{3,48}')->name('shared.profile');
 Route::get('/events', [Events::class, 'index'])->name('events.index');
 Route::get('/events/{id}', [Events::class, 'show'])->whereNumber('id')->name('events.show');
+Route::get('/events/{id}/calendar.ics', [Events::class, 'calendar'])->whereNumber('id');
 Route::get('/events/{id}/cover', [Events::class, 'cover'])->whereNumber('id');
 Route::get('/meetups/{id}/cover', [Events::class, 'publicCover'])->whereNumber('id');
 Route::get('/u/{slug}/{slot}-{version}.jpg', [Sharing::class, 'image'])->where(['slug' => '[a-z0-9-]{3,48}', 'slot' => 'card|picture|cover|work|logo', 'version' => '[a-f0-9]{20}']);

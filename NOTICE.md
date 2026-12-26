@@ -11,6 +11,7 @@ The community welcomes proposed contributions through [pull requests](CONTRIBUTI
 | Laravel framework and framework-derived scaffolding | [MIT notice](docs/licenses/laravel.md) |
 | Cairo font files | [SIL Open Font License 1.1](public/assets/cairo-LICENSE) |
 | Lucide icons and applicable inherited icon artwork | [Included license notices](public/assets/lucide-LICENSE) |
+| Add to Calendar Button 3.7.1, unmodified | [Elastic License 2.0](public/assets/add-to-calendar/LICENSE.txt) |
 | PHP dependencies installed by Composer | See [composer.lock](composer.lock) and the corresponding package licenses. Run `composer licenses` after installation. |
 
 Product names and brand marks belong to their respective owners. The demo dataset is fictional. Member profiles, contact lists, event photographs and production uploads are excluded from this repository.
