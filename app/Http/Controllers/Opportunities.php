@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\MemberSearch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -38,12 +39,13 @@ class Opportunities extends Controller
             if (! $r->filled($key)) {
                 continue;
             }
-            $op = $key === 'q' ? 'like' : '=';
-            $value = $key === 'q' ? '%'.$r->q.'%' : $r->kind;
-            $q->where(function ($w) use ($mine, $field, $op, $value) {
-                $w->where('published->'.$field, $op, $value);
+            $match = fn ($query, $column) => $key === 'q'
+                ? MemberSearch::whereFolded($query, $column, $r->q)
+                : $query->where($column, $r->kind);
+            $q->where(function ($w) use ($mine, $field, $match) {
+                $match($w, 'published->'.$field);
                 if ($mine) {
-                    $w->orWhere(fn ($d) => $d->whereNull('published')->where('pending->'.$field, $op, $value));
+                    $w->orWhere(fn ($d) => $match($d->whereNull('published'), 'pending->'.$field));
                 }
             });
         }
