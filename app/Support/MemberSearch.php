@@ -115,6 +115,15 @@ final class MemberSearch
         return Str::squish(preg_replace('/[\x{064B}-\x{065F}\x{0670}\x{200B}-\x{200F}]/u', '', $text));
     }
 
+    // Find folded text anywhere in a column or JSON path such as published->title.
+    public static function whereFolded(Builder|Query $query, string $column, string $text, string $boolean = 'and'): void
+    {
+        $query->getConnection()->getPdo()->sqliteCreateFunction('mtc_fold', self::fold(...), 1);
+        $column = $query->getGrammar()->wrap($column);
+        // JSON arrays are searched as encoded text, which escapes slashes.
+        $query->whereRaw("instr(mtc_fold(replace($column, '\\/', '/')), ?) > 0", [self::fold($text)], $boolean);
+    }
+
     public function score(?string $text): int
     {
         if (! $this->patterns) {

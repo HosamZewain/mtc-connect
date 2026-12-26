@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Company;
+use App\Support\MemberSearch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -21,12 +22,12 @@ class Companies extends Controller
             if (! $request->filled($param)) {
                 continue;
             }
-            $term = '%'.$request->input($param).'%';
+            $term = $request->input($param);
             $query->where(function ($q) use ($fields, $term, $mine) {
                 foreach ($fields as $field) {
-                    $q->orWhere('published->'.$field, 'like', $term);
+                    MemberSearch::whereFolded($q, 'published->'.$field, $term, 'or');
                     if ($mine) {
-                        $q->orWhere('pending->'.$field, 'like', $term);
+                        MemberSearch::whereFolded($q, 'pending->'.$field, $term, 'or');
                     }
                 }
             });
