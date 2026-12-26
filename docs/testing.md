@@ -41,7 +41,7 @@ The [test](../tests/sqlite-concurrency.php) starts eight processes on a disposab
 | Profile or directory | Save one tab, leave, resume and publish. Compare the owner view, another active member, a draft account and a guest. Search with both Arabic spelling variants and English skills. |
 | Visibility or connections | Hide a link, accept a request, block the other user and revisit the original URL. Verify the contact audience at each step. |
 | Public sharing | Select a few fields, open the link in a signed-out browser, revoke it and check the same URL again. Inspect preview metadata for private content. |
-| Events | Confirm, change to maybe, decline and remove an RSVP. Verify counts, optional waiting list, owner-only export and empty contact fields. |
+| Events | Confirm, change to maybe, decline and remove an RSVP. Verify counts, optional waiting list, owner-only export and empty contact fields. Add an upcoming meetup to a calendar and compare its date and time with the page. |
 | Company or opportunity | Submit an edit and compare the reviewer and reader views before and after approval. |
 | Admin | Check a moderator with exactly one permission. Test the available actions, filtered pagination and the owner view separately. |
 | PWA | Test in a secure local context. Check installation, offline navigation, cache invalidation and sign-out. Never send a test notification to real members. |

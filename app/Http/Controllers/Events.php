@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\EventCalendar;
 use App\Support\MemberBasics;
 use App\Support\MemberSearch;
 use App\Support\ShareImage;
@@ -125,6 +126,18 @@ class Events extends Controller
 
         return response()->view('events.show', compact('event', 'mine', 'position', 'attendees', 'waiting', 'confirmedCount', 'profiles', 'reply', 'counts'))
             ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'same-origin');
+    }
+
+    public function calendar(Request $request, int $id)
+    {
+        $user = $request->user();
+        abort_if($user && ! $user->canBrowse(), 404);
+        $event = DB::table('events')->where(['id' => $id, 'state' => 'published'])->firstOrFail();
+
+        return response(EventCalendar::file($event), 200, [
+            'Content-Type' => 'text/calendar; charset=utf-8', 'Cache-Control' => 'private, no-store',
+            'Content-Disposition' => 'attachment; filename="dtc-meetup-'.$id.'.ics"',
+        ]);
     }
 
     public function cover(Request $request, int $id)

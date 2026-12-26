@@ -53,6 +53,9 @@
 @endforeach
 </div>
 @endif
+@if(!$past)
+<div class="row">@include('partials.event-calendar')</div>
+@endif
 @include('partials.share', ['shareUrl'=>url('/events/'.$event->id), 'shareLabel'=>'Share', 'shareTitle'=>$event->title])
 @endif
 @if(!$past && $me && $event->state==='published')
