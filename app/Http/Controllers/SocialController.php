@@ -5,16 +5,18 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Support\DevicePush;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\{
+    Carbon,
+    Facades\DB
+};
 use Illuminate\Validation\ValidationException;
 
-class Social extends Controller
+class SocialController extends Controller
 {
     public function inbox(Request $r)
     {
         $u = $r->user();
-        $rows = DB::table('connections')->where(fn ($q) => $q->where('sender', $u->id)->orWhere('recipient', $u->id))->whereIn('state', ['pending', 'accepted'])->latest('id')->get();
+        $rows = DB::table('connections')->where(fn($q) => $q->where('sender', $u->id)->orWhere('recipient', $u->id))->whereIn('state', ['pending', 'accepted'])->latest('id')->get();
         $others = User::visible($u)->whereIn('id', $rows->pluck('sender')->merge($rows->pluck('recipient')))->get()->keyBy('id');
 
         return view('people.inbox', compact('rows', 'others', 'u'));
@@ -47,7 +49,7 @@ class Social extends Controller
             ensureThat(! $u->connection($person), 'عندكم اتصال أو طلب قائم بالفعل.');
             $pair = pairKey($u->id, $person->id);
             if ($retry = self::retryAt($u, $person)) {
-                ensureThat(false, 'تقدر تعيد الطلب يوم '.startsOn($retry));
+                ensureThat(false, 'تقدر تعيد الطلب يوم ' . startsOn($retry));
             }
             ensureThat(DB::table('connections')->where('sender', $u->id)->where('created_at', '>=', today())->count() < (int) setting('limit', 10), 'وصلت للحد اليومي لطلبات التواصل.');
             DB::table('connections')->insert(['sender' => $u->id, 'recipient' => $person->id, 'reason' => $r->reason, 'message' => $r->message, 'pair' => $pair, 'state' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
@@ -77,7 +79,7 @@ class Social extends Controller
 
         return back()->with('ok', match ($r->action) {
             'accepted' => 'تم قبول التواصل. افتح بيانات التواصل من جهات اتصالي.',
-            'withdrawn' => 'سحبت الطلب. تقدر تبعت تاني يوم '.startsOn(now()->addDays(30)),
+            'withdrawn' => 'سحبت الطلب. تقدر تبعت تاني يوم ' . startsOn(now()->addDays(30)),
             'declined' => 'تم الاعتذار عن الطلب.',
             default => 'تم إنهاء الاتصال.'
         });
@@ -112,7 +114,7 @@ class Social extends Controller
             $subject = $id;
         }
         if ($r->kind === 'opportunity') {
-            $subject = Opportunities::visible($u)->where('id', $id)->firstOrFail()->user_id;
+            $subject = OpportunitiesController::visible($u)->where('id', $id)->firstOrFail()->user_id;
         }
         if ($r->kind === 'connection') {
             $c = DB::table('connections')->where('recipient', $u->id)->where('id', $id)->firstOrFail();

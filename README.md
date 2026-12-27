@@ -40,11 +40,11 @@ The owner and sample records are optional. There are no shared administrator pas
 | Area | Behavior | Start here |
 | --- | --- | --- |
 | Discovery | Search people by name, title, skills, city, services or needs | [Search](app/Support/MemberSearch.php) |
-| Profiles | Save tabs privately, publish revisions, manage visibility and portfolio items | [Profile editor](app/Http/Controllers/Profile.php) |
-| Connections | Send a request with context and exchange contact details after acceptance | [Social actions](app/Http/Controllers/Social.php) |
-| Companies and opportunities | Review proposals while keeping approved versions available | [Companies](app/Http/Controllers/Companies.php) and [opportunities](app/Http/Controllers/Opportunities.php) |
-| Meetups | RSVP, manage capacity, and export confirmed attendees as Excel | [Events](app/Http/Controllers/Events.php) and [attendance](app/Http/Controllers/EventAttendance.php) |
-| Administration | Review submissions, assign moderator permissions, and manage public content | [Admin](app/Http/Controllers/Admin.php) |
+| Profiles | Save tabs privately, publish revisions, manage visibility and portfolio items | [Profile editor](app/Http/Controllers/ProfileController.php) |
+| Connections | Send a request with context and exchange contact details after acceptance | [Social actions](app/Http/Controllers/SocialController.php) |
+| Companies and opportunities | Review proposals while keeping approved versions available | [Companies](app/Http/Controllers/CompaniesController.php) and [opportunities](app/Http/Controllers/OpportunitiesController.php) |
+| Meetups | RSVP, manage capacity, and export confirmed attendees as Excel | [Events](app/Http/Controllers/EventsController.php) and [attendance](app/Http/Controllers/EventAttendanceController.php) |
+| Administration | Review submissions, assign moderator permissions, and manage public content | [Admin](app/Http/Controllers/AdminController.php) |
 | PWA | Install the app, show an offline fallback and send optional push notifications | [Service worker](public/sw.js) |
 
 ## Verify a change

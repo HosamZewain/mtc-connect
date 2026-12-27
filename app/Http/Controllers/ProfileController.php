@@ -2,20 +2,21 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\ProfileDraft;
-use App\Models\User;
+use App\Models\{ProfileDraft, User};
 use App\Rules\PlainText;
-use App\Support\AvatarPreview;
-use App\Support\Membership;
-use App\Support\PublicProfile;
+use App\Support\{AvatarPreview, Membership, PublicProfile};
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Support\{
+    Facades\DB,
+    Facades\Storage,
+    Str
+};
+use Illuminate\Validation\{
+    Rule,
+    ValidationException
+};
 
-class Profile extends Controller
+class ProfileController extends Controller
 {
     public const LINK_TYPES = ['LinkedIn', 'Facebook', 'Instagram', 'GitHub', 'Behance', 'Website', 'Other'];
 
@@ -52,7 +53,7 @@ class Profile extends Controller
         if (! internationalPhone($data['whatsapp'], mobileOnly: true)) {
             $problems['basics'][] = 'أضف رقم WhatsApp صحيح';
         }
-        if (! collect($data['items'])->contains(fn ($item) => filled($item['description'] ?? null))) {
+        if (!collect($data['items'])->contains(fn($item) => filled($item['description'] ?? null))) {
             $problems['collaboration'][] = 'اكتب خدمة واحدة أو احتياج واحد على الأقل';
         }
         foreach ($data['items'] as $item) {
@@ -68,7 +69,7 @@ class Profile extends Controller
     public function edit(Request $r)
     {
         $u = $r->user();
-        if (! in_array($u->state, self::EDITABLE, true)) {
+        if (!in_array($u->state, self::EDITABLE, true)) {
             return redirect('/status');
         }
         $draft = ProfileDraft::find($u->id);
@@ -106,16 +107,27 @@ class Profile extends Controller
         $experience = [];
         foreach (array_keys(config('mtc.categories')) as $kind) {
             $experience[$kind] = 'nullable|array|max:25';
-            $experience[$kind.'.*'] = ['integer', 'distinct', Rule::exists('terms', 'id')->where(fn ($q) => $q->where('kind', $kind)->where('state', 'active'))];
+            $experience[$kind . '.*'] = ['integer', 'distinct', Rule::exists('terms', 'id')->where(fn($q) => $q->where('kind', $kind)->where('state', 'active'))];
         }
         $rules = [
-            'basics' => ['name' => ['nullable', 'string', 'max:90', new PlainText], 'role' => ['nullable', 'string', 'max:90', new PlainText], 'city' => ['nullable', 'string', 'max:90', new PlainText], 'bio' => ['nullable', 'string', 'max:900', new PlainText],
-                'whatsapp' => 'nullable|string|regex:/^\+?[0-9]{8,15}$/', 'contact' => 'nullable|email|max:150'],
+            'basics' => [
+                'name' => ['nullable', 'string', 'max:90', new PlainText],
+                'role' => ['nullable', 'string', 'max:90', new PlainText],
+                'city' => ['nullable', 'string', 'max:90', new PlainText],
+                'bio' => ['nullable', 'string', 'max:900', new PlainText],
+                'whatsapp' => 'nullable|string|regex:/^\+?[0-9]{8,15}$/',
+                'contact' => 'nullable|email|max:150'
+            ],
             'experience' => $experience + ['years' => 'nullable|integer|min:0|max:90', 'time' => ['nullable', 'string', 'max:100', new PlainText]],
-            'collaboration' => ['items' => 'nullable|array|max:24', 'items.*.side' => 'required|in:offer,need',
+            'collaboration' => [
+                'items' => 'nullable|array|max:24',
+                'items.*.side' => 'required|in:offer,need',
                 'items.*.kind' => ['nullable', Rule::in(config('mtc.kinds'))],
-                'items.*.description' => ['nullable', 'string', 'max:500', new PlainText], 'items.*.payment' => ['nullable', Rule::in(array_keys(config('mtc.payments')))],
-                'items.*.private' => 'sometimes|in:on,1', 'items.*.paused' => 'sometimes|in:on,1'],
+                'items.*.description' => ['nullable', 'string', 'max:500', new PlainText],
+                'items.*.payment' => ['nullable', Rule::in(array_keys(config('mtc.payments')))],
+                'items.*.private' => 'sometimes|in:on,1',
+                'items.*.paused' => 'sometimes|in:on,1'
+            ],
             'files' => ['picture' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:3072', 'cover' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096', 'cv' => 'nullable|file|mimes:pdf|max:5120', 'cv_access' => ['sometimes', 'required', $aud]],
             'links' => ['links' => 'nullable|array|max:12', 'links.*.url' => 'nullable|url:http,https|max:500', 'links.*.type' => ['sometimes', 'required', 'string', Rule::in(self::LINK_TYPES)], 'links.*.label' => ['nullable', 'string', 'max:36', new PlainText], 'links.*.access' => ['required', $aud]],
         ];
@@ -125,7 +137,7 @@ class Profile extends Controller
 
     public static function pendingRevision(User $user): string
     {
-        return hash_hmac('sha256', $user->id.'|'.$user->getRawOriginal('profile'), config('app.key'));
+        return hash_hmac('sha256', $user->id . '|' . $user->getRawOriginal('profile'), config('app.key'));
     }
 
     public function updatePending(Request $r)
@@ -136,7 +148,7 @@ class Profile extends Controller
         }
         $input = $r->validate([
             'revision' => 'required|string',
-            'picture' => $this->rules('files')['picture'].'|dimensions:max_width=6000,max_height=6000',
+            'picture' => $this->rules('files')['picture'] . '|dimensions:max_width=6000,max_height=6000',
             'skill' => $this->rules('experience')['skill'],
             'skill.*' => $this->rules('experience')['skill.*'],
             'edit_skills' => 'sometimes|accepted',
@@ -144,7 +156,7 @@ class Profile extends Controller
         $upload = null;
         try {
             if ($r->hasFile('picture')) {
-                $upload = savePrivate($r->file('picture'), 'people/'.$user->id);
+                $upload = savePrivate($r->file('picture'), 'people/' . $user->id);
                 ensureThat(Storage::disk('local')->size($upload) === $r->file('picture')->getSize(), 'رفع الصورة ما اكتملش. جرّب تاني.');
             }
             $old = DB::transaction(function () use ($user, $input, $upload) {
@@ -172,7 +184,7 @@ class Profile extends Controller
             throw $e;
         }
         if ($old) {
-            DB::afterCommit(fn () => Storage::disk('local')->delete([$old, AvatarPreview::path($old)]));
+            DB::afterCommit(fn() => Storage::disk('local')->delete([$old, AvatarPreview::path($old)]));
         }
 
         return redirect('/status')->with('ok', 'اتحفظت تعديلاتك وطلبك لسه قيد المراجعة بنفس تاريخ التقديم.');
@@ -187,17 +199,19 @@ class Profile extends Controller
     {
         abort_unless(in_array($r->user()->state, self::EDITABLE, true), 403);
         // A member may still have the old single-page editor open. Import it privately.
-        $legacy = ! $publish && ! $r->has('tab') && $r->has(['name', 'cv_access']);
+        $legacy = !$publish && !$r->has('tab') && $r->has(['name', 'cv_access']);
         $editTabs = array_diff(array_keys(self::TABS), ['review']);
-        if (! $legacy) {
+        if (!$legacy) {
             $r->validate(['tab' => ['required', Rule::in($editTabs)], 'revision' => 'required|string', 'goto' => ['nullable', Rule::in([...array_keys(self::TABS), 'exit'])]]);
         }
         $tab = $legacy ? 'legacy' : $r->tab;
         if (($legacy || $tab === 'basics') && is_string($r->input('whatsapp'))) {
             // Previously opened forms can still submit a selected country.
             $r->validate(['phone_region' => ['nullable', 'string', Rule::in(array_keys(config('phone_regions')))]]);
+
             $number = internationalPhone($r->input('whatsapp'), $r->input('phone_region'), mobileOnly: true);
-            if (! $number) {
+
+            if (!$number) {
                 throw ValidationException::withMessages(['whatsapp' => 'راجع الرقم. اكتب رقم الموبايل المصري كامل، ولو رقم دولي ابدأ بعلامة + أو 00.']);
             }
             $r->merge(['whatsapp' => $number]);
@@ -217,7 +231,7 @@ class Profile extends Controller
             if (in_array('files', $saved, true)) {
                 foreach (self::FILES as $slot) {
                     if ($r->hasFile($slot)) {
-                        $created[$slot] = savePrivate($r->file($slot), 'people/'.$r->user()->id);
+                        $created[$slot] = savePrivate($r->file($slot), 'people/' . $r->user()->id);
                     }
                 }
             }
@@ -227,7 +241,7 @@ class Profile extends Controller
                 abort_if($publish && ! ProfileDraft::canRepublish($u), 403);
                 $draft = ProfileDraft::whereKey($u->id)->lockForUpdate()->first();
                 $data = $draft?->payload ?? ProfileDraft::snapshot($u);
-                ensureThat($legacy ? ! $draft : hash_equals($this->version($draft, $data), $r->revision), 'في مسودة أحدث. افتح البروفايل من جديد عشان تراجعها.');
+                ensureThat($legacy ? !$draft : hash_equals($this->version($draft, $data), $r->revision), 'في مسودة أحدث. افتح البروفايل من جديد عشان تراجعها.');
                 $p = $data['profile'];
                 $obsolete = [];
                 foreach ($saved as $part) {
@@ -259,14 +273,20 @@ class Profile extends Controller
                             $data['items'] = [];
                             foreach ($input['items'] ?? [] as $i) {
                                 $offer = $i['side'] === 'offer';
-                                $data['items'][] = ['side' => $i['side'], 'kind' => $i['kind'] ?? null, 'description' => $i['description'] ?? null,
-                                    'payment' => $offer ? ($i['payment'] ?? null) : null, 'private' => ! $offer && ! empty($i['private']), 'paused' => ! empty($i['paused'])];
+                                $data['items'][] = [
+                                    'side' => $i['side'],
+                                    'kind' => $i['kind'] ?? null,
+                                    'description' => $i['description'] ?? null,
+                                    'payment' => $offer ? ($i['payment'] ?? null) : null,
+                                    'private' => !$offer && !empty($i['private']),
+                                    'paused' => !empty($i['paused'])
+                                ];
                             }
                             break;
                         case 'files':
                             $p['cv_access'] = $input['cv_access'] ?? ($p['cv_access'] ?? 'hidden');
                             foreach (self::FILES as $slot) {
-                                if (! $r->boolean('remove_'.$slot) && ! $r->hasFile($slot)) {
+                                if (!$r->boolean('remove_' . $slot) && !$r->hasFile($slot)) {
                                     continue;
                                 }
                                 $previous = $p[$slot] ?? null;
@@ -326,10 +346,10 @@ class Profile extends Controller
                 return redirect('/profile?tab=review')->withErrors(['form' => 'حفظنا التعديلات في المسودة. كمّل البيانات المطلوبة عشان تنشر.']);
             }
 
-            return redirect('/people/'.$r->user()->id)->with('ok', $result['hidden']
+            return redirect('/people/' . $r->user()->id)->with('ok', $result['hidden']
                 ? 'حفظنا التعديلات والبروفايل لسه مخفي.' : 'تم نشر تعديلات البروفايل.');
         }
-        $url = $dest === 'exit' ? ($r->user()->state === 'active' ? '/home' : '/') : '/profile?tab='.$dest;
+        $url = $dest === 'exit' ? ($r->user()->state === 'active' ? '/home' : '/') : '/profile?tab=' . $dest;
 
         if ($r->hasFile('cv') || $r->boolean('remove_cv')) {
             return redirect($url)->with('ok', 'اتحفظ تعديل الـCV في المسودة. افتح خطوة «النشر» لتطبيق التعديل على البروفايل.');
@@ -347,7 +367,8 @@ class Profile extends Controller
             return $this->saveStep($r, true);
         }
         $r->validate([
-            'revision' => 'required|string', 'visibility' => 'sometimes|in:visible,hidden',
+            'revision' => 'required|string',
+            'visibility' => 'sometimes|in:visible,hidden',
             'audience' => 'required_with:previous_audience|in:members,public',
             'previous_audience' => 'sometimes|in:members,public',
         ], ['audience.*' => 'اختار النشر العام أو النشر لأعضاء الموقع فقط.']);
@@ -356,10 +377,14 @@ class Profile extends Controller
             abort_unless(in_array($u->state, self::EDITABLE, true), 403);
             $draft = ProfileDraft::whereKey($u->id)->lockForUpdate()->first();
             $data = $draft?->payload ?? ProfileDraft::snapshot($u);
+
             ensureThat(hash_equals($this->version($draft, $data), $r->revision), 'اتغيرت المسودة، راجع آخر نسخة قبل النشر.');
+
             if ($r->has('previous_audience')) {
-                ensureThat($r->input('previous_audience') === ($u->shareUrl() ? 'public' : 'members'),
-                    'جمهور البروفايل اتغيّر. حدّث الصفحة وراجع اختيارك قبل النشر.');
+                ensureThat(
+                    $r->input('previous_audience') === ($u->shareUrl() ? 'public' : 'members'),
+                    'جمهور البروفايل اتغيّر. حدّث الصفحة وراجع اختيارك قبل النشر.'
+                );
             }
 
             return $this->applyProfile($u, $draft, $data, $r);
@@ -375,14 +400,14 @@ class Profile extends Controller
 
         $message = $out['public'] ? 'تم نشر البروفايل. تقدر تنسخ الرابط العام من أيقونة المشاركة.' : 'تم نشر البروفايل لأعضاء الموقع فقط.';
 
-        return redirect('/people/'.$r->user()->id)->with('ok', $out['hidden'] ? 'حفظنا التعديلات والبروفايل لسه مخفي.' : $message);
+        return redirect('/people/' . $r->user()->id)->with('ok', $out['hidden'] ? 'حفظنا التعديلات والبروفايل لسه مخفي.' : $message);
     }
 
     private function publicFields(User $owner, Request $review, array $profile): array
     {
         $options = array_keys(PublicProfile::LABELS + PublicProfile::eligibleLinks($profile['links']));
         $review->validate([
-            'public_fields' => 'required|array|min:1|max:'.count($options),
+            'public_fields' => 'required|array|min:1|max:' . count($options),
             'public_fields.*' => ['required', 'string', 'distinct', Rule::in($options)],
         ], [
             'public_fields.required' => 'اختار البيانات اللي هتظهر على رابطك العام.',
@@ -391,8 +416,10 @@ class Profile extends Controller
         $fields = $review->input('public_fields');
         ensureThat((bool) array_intersect(['name', 'role', 'bio'], $fields), 'اختار الاسم أو المسمى الوظيفي أو النبذة عشان رابطك العام يعرض بيانات عنك.');
         if (! $owner->share_slug && $review->filled('slug')) {
-            $review->validate(['slug' => ['string', 'min:3', 'max:48', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', Rule::unique('users', 'share_slug')]],
-                ['slug.*' => 'اختار عنوان متاح من ٣ إلى ٤٨ حرف إنجليزي صغير أو رقم، وممكن تفصل بينهم بشرطة.']);
+            $review->validate(
+                ['slug' => ['string', 'min:3', 'max:48', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', Rule::unique('users', 'share_slug')]],
+                ['slug.*' => 'اختار عنوان متاح من ٣ إلى ٤٨ حرف إنجليزي صغير أو رقم، وممكن تفصل بينهم بشرطة.']
+            );
             $owner->share_slug = $review->input('slug');
         }
 
@@ -414,7 +441,7 @@ class Profile extends Controller
             $review->validate(['consent' => 'accepted'], ['consent.accepted' => 'راجع اختيارك ووافق على نشر البروفايل.']);
         }
         $p = $data['profile'];
-        $p['links'] = collect($p['links'] ?? [])->filter(fn ($link) => filled($link['url']))->map(fn ($link) => ['label' => $link['label'] ?: 'Website', 'url' => $link['url'], 'access' => $link['access']])->values()->all();
+        $p['links'] = collect($p['links'] ?? [])->filter(fn($link) => filled($link['url']))->map(fn($link) => ['label' => $link['label'] ?: 'Website', 'url' => $link['url'], 'access' => $link['access']])->values()->all();
         $obsolete = [];
         foreach (self::FILES as $slot) {
             if ($u->p($slot) && $u->p($slot) !== ($p[$slot] ?? null)) {
@@ -457,7 +484,7 @@ class Profile extends Controller
         $u->profile = $p;
         $u->save();
         if ($neededMobile) {
-            Events::recheckWaiting($u->id);
+            EventsController::recheckWaiting($u->id);
         }
         DB::table('listings')->where('user_id', $u->id)->delete();
         foreach ($data['items'] as $i) {
@@ -465,19 +492,27 @@ class Profile extends Controller
                 continue;
             }
             DB::table('listings')->insert([
-                'user_id' => $u->id, 'side' => $i['side'], 'kind' => $i['kind'] ?: 'أخرى', 'description' => $i['description'],
-                'payment' => $i['payment'], 'private' => $i['private'], 'active' => ! $i['paused'], 'created_at' => now(),
+                'user_id' => $u->id,
+                'side' => $i['side'],
+                'kind' => $i['kind'] ?: 'أخرى',
+                'description' => $i['description'],
+                'payment' => $i['payment'],
+                'private' => $i['private'],
+                'active' => ! $i['paused'],
+                'created_at' => now(),
             ]);
         }
         $draft?->delete();
 
         if ($automatic) {
-            inform($u->id, 'حالة عضويتك · '.stateLabel('active'), '/status');
+            inform($u->id, 'حالة عضويتك · ' . stateLabel('active'), '/status');
             recordAction('قبول عضوية تلقائي', $u->id);
         }
 
         return [
-            'active' => $active || $automatic, 'hidden' => $u->hidden, 'obsolete' => $obsolete,
+            'active' => $active || $automatic,
+            'hidden' => $u->hidden,
+            'obsolete' => $obsolete,
             'public' => (bool) $u->shareUrl() || ! empty($p['public_on_approval']),
         ];
     }

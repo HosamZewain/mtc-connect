@@ -4,13 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Models\Company;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Support\{
+    Facades\DB,
+    Facades\Storage,
+    Str
+};
+use Illuminate\Validation\{
+    Rule,
+    ValidationException
+};
 
-class Companies extends Controller
+class CompaniesController extends Controller
 {
     public function index(Request $request)
     {
@@ -21,12 +25,12 @@ class Companies extends Controller
             if (! $request->filled($param)) {
                 continue;
             }
-            $term = '%'.$request->input($param).'%';
+            $term = '%' . $request->input($param) . '%';
             $query->where(function ($q) use ($fields, $term, $mine) {
                 foreach ($fields as $field) {
-                    $q->orWhere('published->'.$field, 'like', $term);
+                    $q->orWhere('published->' . $field, 'like', $term);
                     if ($mine) {
-                        $q->orWhere('pending->'.$field, 'like', $term);
+                        $q->orWhere('pending->' . $field, 'like', $term);
                     }
                 }
             });
@@ -66,16 +70,24 @@ class Companies extends Controller
     private function details(Request $request): array
     {
         $data = $request->validate([
-            'name' => 'required|string|max:120', 'description' => 'nullable|string|max:2500',
-            'city' => 'nullable|string|max:90', 'address' => 'nullable|string|max:300',
-            'specialties' => 'required|string|max:600', 'phone' => 'nullable|string|max:40', 'whatsapp' => 'nullable|string|max:40',
-            'email' => 'nullable|email|max:180', 'website' => 'nullable|url:http,https|max:500',
-            'map' => 'nullable|url:http,https|max:500', 'links' => 'nullable|array|max:12',
-            'links.*' => 'array:type,url,label', 'links.*.type' => ['required', 'string', Rule::in(Company::NETWORKS)],
-            'links.*.url' => 'nullable|url:http,https|max:500', 'links.*.label' => 'nullable|string|max:40',
+            'name' => 'required|string|max:120',
+            'description' => 'nullable|string|max:2500',
+            'city' => 'nullable|string|max:90',
+            'address' => 'nullable|string|max:300',
+            'specialties' => 'required|string|max:600',
+            'phone' => 'nullable|string|max:40',
+            'whatsapp' => 'nullable|string|max:40',
+            'email' => 'nullable|email|max:180',
+            'website' => 'nullable|url:http,https|max:500',
+            'map' => 'nullable|url:http,https|max:500',
+            'links' => 'nullable|array|max:12',
+            'links.*' => 'array:type,url,label',
+            'links.*.type' => ['required', 'string', Rule::in(Company::NETWORKS)],
+            'links.*.url' => 'nullable|url:http,https|max:500',
+            'links.*.label' => 'nullable|string|max:40',
         ], ['name.required' => 'اكتب اسم الشركة.', 'specialties.required' => 'اكتب تخصص واحد على الأقل.', 'links.*.url.url' => 'راجع رابط السوشيال واكتبه كامل بداية من https://', 'website.url' => 'اكتب لينك الموقع كامل بداية من https://', 'map.url' => 'راجع رابط الخريطة.', 'email.email' => 'راجع إيميل الشركة.']);
-        $tags = collect(preg_split('/[,،;\r\n]+/u', $data['specialties']))->map(fn ($s) => Str::squish($s))->filter(fn ($s) => $s !== '')->unique(fn ($s) => Str::lower($s))->values();
-        ensureThat($tags->isNotEmpty() && $tags->count() <= 20 && $tags->every(fn ($s) => mb_strlen($s) <= 80), 'اكتب من تخصص واحد لـ20 تخصص، وافصل بينهم بفاصلة. كل تخصص لحد 80 حرف.');
+        $tags = collect(preg_split('/[,،;\r\n]+/u', $data['specialties']))->map(fn($s) => Str::squish($s))->filter(fn($s) => $s !== '')->unique(fn($s) => Str::lower($s))->values();
+        ensureThat($tags->isNotEmpty() && $tags->count() <= 20 && $tags->every(fn($s) => mb_strlen($s) <= 80), 'اكتب من تخصص واحد لـ20 تخصص، وافصل بينهم بفاصلة. كل تخصص لحد 80 حرف.');
         $data['specialties'] = $tags->all();
         foreach (['phone' => 'التليفون', 'whatsapp' => 'WhatsApp'] as $key => $label) {
             if (blank($data[$key] ?? null)) {
@@ -111,7 +123,8 @@ class Companies extends Controller
             'revision' => $id !== null ? 'required|integer|min:1' : 'nullable|integer',
             'logo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:3072|dimensions:max_width=6000,max_height=6000',
             'cover' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096|dimensions:max_width=6000,max_height=6000',
-            'remove_logo' => 'nullable|boolean', 'remove_cover' => 'nullable|boolean',
+            'remove_logo' => 'nullable|boolean',
+            'remove_cover' => 'nullable|boolean',
         ], ['logo.*' => 'اللوجو لازم يكون صورة JPG أو PNG أو WebP حتى 3 MB وأقصى بُعد 6000 بكسل.', 'cover.*' => 'صورة الغلاف لازم تكون JPG أو PNG أو WebP حتى 4 MB وأقصى بُعد 6000 بكسل.']);
         $uploads = [];
         try {
@@ -130,7 +143,7 @@ class Companies extends Controller
                 }
                 $base = $row->pending ?? $row->published ?? [];
                 foreach (['logo', 'cover'] as $slot) {
-                    $data[$slot] = $uploads[$slot] ?? ($request->boolean('remove_'.$slot) ? null : ($base[$slot] ?? null));
+                    $data[$slot] = $uploads[$slot] ?? ($request->boolean('remove_' . $slot) ? null : ($base[$slot] ?? null));
                 }
                 $row->user_id = $uid;
                 $row->pending = $data;
@@ -161,7 +174,7 @@ class Companies extends Controller
     {
         $obsolete = array_values(array_diff($before, $company->mediaPaths()));
         if ($obsolete) {
-            DB::afterCommit(fn () => Storage::disk('local')->delete($obsolete));
+            DB::afterCommit(fn() => Storage::disk('local')->delete($obsolete));
         }
     }
 
@@ -206,7 +219,7 @@ class Companies extends Controller
             $this->cleanUp($before, $row);
             if (! $own || $action !== 'archive') {
                 recordAction($message, $id);
-                inform($row->user_id, $message.' · '.($row->pending ?? $row->published)['name'], '/companies/'.$row->id, $row->note);
+                inform($row->user_id, $message . ' · ' . ($row->pending ?? $row->published)['name'], '/companies/' . $row->id, $row->note);
             }
         });
 
