@@ -29,7 +29,7 @@ Migrations create the base taxonomy. The optional [seeder](../database/seeders/D
 
 Create one hidden, active owner on the local database with `php artisan mtc:owner admin@example.test`. The address must be unused. This command prompts for a password and refuses to create a second owner. The website role and GitHub repository permissions are independent.
 
-For everyday member testing, register through `/register` using an address under `example.test` and an adult date of birth. In `/profile`, enter a name, a bio, a valid test mobile number and at least one offer or need. An offer needs a compensation choice. A fictional US example is `+12025550102`. Do not contact any number used in a fixture. Finish the publication step and approve the submission at `/admin/members` in the owner session. Use two browser profiles to keep the sessions separate.
+For everyday member testing, register through `/register` using a name, an address under `example.test`, an adult date of birth, a job title and a valid test mobile number. In `/profile`, check the prefilled details and enter a bio and at least one offer or need. An offer needs a compensation choice. A fictional US example is `+12025550102`. Do not contact any number used in a fixture. Finish the publication step and approve the submission at `/admin/members` in the owner session. Use two browser profiles to keep the sessions separate.
 
 ## Environment settings
 

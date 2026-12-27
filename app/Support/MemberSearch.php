@@ -165,6 +165,70 @@ final class MemberSearch
         return $candidates;
     }
 
+    private function matchStrength(?string $text): int
+    {
+        $value = self::fold($text);
+        if ($value === '' || $this->word === '') {
+            return 0;
+        }
+        if ($value === $this->word) {
+            return 100;
+        }
+        $matches = $this->score($value);
+        if (! $matches) {
+            return 0;
+        }
+        if (str_contains($value, $this->word)) {
+            return str_starts_with($value, $this->word) ? 80 : 65;
+        }
+        if (in_array($value, $this->groups[$this->word] ?? [], true)) {
+            return 75;
+        }
+
+        return (int) (50 * $matches / count($this->patterns));
+    }
+
+    public function rank(Builder $members, Query $listings, Collection $terms): void
+    {
+        $tagScores = [];
+        foreach (array_keys(config('mtc.categories')) as $key) {
+            foreach ($terms->get($key, []) as $term) {
+                $strength = max($this->matchStrength($term->label), $this->matchStrength($term->alias));
+                if ($strength > 0) {
+                    $tagScores[$key][$term->id] = $strength;
+                }
+            }
+        }
+
+        // Use the same visible, filtered listings as the search. Repeating an offer adds no weight.
+        $pdo = DB::connection()->getReadPdo();
+        $pdo->sqliteCreateFunction('mtc_offer_rank', fn ($kind, $description) =>
+            max(7 * $this->matchStrength($kind), 6 * $this->matchStrength($description)), 2);
+        $offers = (clone $listings)->whereColumn('user_id', 'users.id')
+            ->select(DB::raw('max(mtc_offer_rank(kind, description))'));
+
+        $pdo->sqliteCreateFunction('mtc_member_rank', function ($name, $json) use ($tagScores) {
+            $profile = json_decode($json ?? '{}', true);
+            $skill = 0;
+            foreach ($tagScores as $key => $scores) {
+                foreach ($profile[$key] ?? [] as $id) {
+                    $skill = max($skill, $scores[$id] ?? 0);
+                }
+            }
+
+            // Give a full name or title match precedence over incidental mentions.
+            $nameScore = $this->matchStrength($name);
+            $roleScore = $this->matchStrength($profile['role'] ?? null);
+
+            return ($nameScore === 100 ? 1500 : 10 * $nameScore)
+                + ($roleScore === 100 ? 1200 : 9 * $roleScore)
+                + 8 * $skill
+                + 5 * $this->matchStrength($profile['city'] ?? null)
+                + 3 * $this->matchStrength($profile['bio'] ?? null);
+        }, 2);
+        $members->orderByRaw('mtc_member_rank(users.name, users.profile) + coalesce(('.$offers->toSql().'), 0) desc', $offers->getBindings());
+    }
+
     private function relevance(string $label, ?string $alias): float
     {
         $best = 0;

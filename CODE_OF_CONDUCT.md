@@ -1,6 +1,6 @@
 # Community guidelines
 
-MTC Connect welcomes contributors with different backgrounds, languages and levels of experience. These guidelines apply to issues, reviews, discussions and project-related interactions.
+DTC Connect welcomes contributors with different backgrounds, languages and levels of experience. These guidelines apply to issues, reviews, discussions and project-related interactions.
 
 - Explain technical disagreements with examples. Critique the change and give the author room to improve it.
 - Be patient with first-time contributors. Ask for clarification when a term or translation is unclear.

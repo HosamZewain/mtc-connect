@@ -10,14 +10,37 @@ use App\Models\{
 use App\Support\{
     CommunityStats,
     MemberProfile,
-    MemberSearch
+    MemberSearch,
+    ProfileEvents
 };
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class DirectoryController extends Controller
 {
+    private const SORTS = [
+        'newest' => 'الأحدث انضمامًا',
+        'active' => 'الأكثر نشاطًا',
+        'experience' => 'الأكثر خبرة',
+        'views' => 'الأكثر مشاهدة',
+        'name' => 'الترتيب الأبجدي',
+        'random' => 'ترتيب عشوائي',
+    ];
+
+    public static function homeMembers(Builder $eligible)
+    {
+        $people = $eligible->inRandomOrder()->limit(6)->get();
+        // Small public pools can return exactly the same order on consecutive visits.
+        if ($people->count() > 1 && $people->modelKeys() === session('home_member_order')) {
+            $people->push($people->shift());
+        }
+        session(['home_member_order' => $people->modelKeys()]);
+
+        return $people;
+    }
+
     private function cards($people, $terms, ?Request $filters = null, ?MemberSearch $search = null): array
     {
         $ids = $people->pluck('id');
@@ -33,10 +56,10 @@ class DirectoryController extends Controller
             }
         }
         if ($search) {
-            $skills = $skills->sortByDesc(fn ($label) => $search->score($label));
+            $skills = $skills->sortByDesc(fn($label) => $search->score($label));
         }
         $items = $items->orderBy('id')->get()->groupBy('user_id')->map(function ($rows) use ($search) {
-            return $rows->sortByDesc(fn ($row) => $search?->score($row->kind.' '.$row->description) ?? 0)
+            return $rows->sortByDesc(fn($row) => $search?->score($row->kind . ' ' . $row->description) ?? 0)
                 ->unique('side')->values();
         });
 
@@ -46,11 +69,11 @@ class DirectoryController extends Controller
     public function home(Request $r)
     {
         $u = $r->user();
-        $people = User::visible($u)->latest('joined_at')->latest('id')->limit(6)->get();
+
+        $people = self::homeMembers(User::visible($u));
         $opps = OpportunitiesController::withAuthor(OpportunitiesController::visible($u))->latest('published_at')->limit(4)->get();
         $events = EventsController::withAttendance()->where('state', 'published')->where('ends', '>', now())->orderBy('starts')->limit(3)->get();
         $requests = DB::table('connections')->where(['recipient' => $u->id, 'state' => 'pending'])->whereIn('sender', User::visible($u)->select('id'))->latest('id')->limit(4)->get();
-
         $cards = $this->cards($people, listingTerms());
         $senders = User::whereIn('id', $requests->pluck('sender'))->pluck('name', 'id');
         $rsvps = DB::table('rsvps')->where('user_id', $u->id)->whereIn('event_id', $events->pluck('id'))->pluck('state', 'event_id');
@@ -58,7 +81,9 @@ class DirectoryController extends Controller
         $site = setting('site', siteDefaults());
         $stats = CommunityStats::totals();
 
-        return response()->view('welcome', compact('people', 'opps', 'events', 'requests', 'cards', 'rsvps', 'senders', 'site', 'stats'))->header('Cache-Control', 'private, no-store');
+        $pendingSections = ProfileDraft::pendingSections($u);
+
+        return response()->view('welcome', compact('pendingSections', 'people', 'opps', 'events', 'requests', 'cards', 'rsvps', 'senders', 'site', 'stats'))->header('Cache-Control', 'private, no-store');
     }
 
     public function show(Request $r, User $person)
@@ -66,17 +91,12 @@ class DirectoryController extends Controller
         $viewer = $r->user();
         abort_unless($viewer->sees($person), 404);
         $memberPreview = $viewer->is($person) && $r->boolean('preview');
-        $own = $viewer->is($person) && ! $memberPreview;
-        $items = DB::table('listings')->where('user_id', $person->id)->when(! $own, fn ($q) => $q->where('active', true)->where('private', false))->orderBy('id')->get();
+        $own = $viewer->is($person) && !$memberPreview;
+        $items = DB::table('listings')->where('user_id', $person->id)->when(!$own, fn($q) => $q->where('active', true)->where('private', false))->orderBy('id')->get();
         $link = $viewer->connection($person);
-        $retry = ! $link && ! $person->is($viewer) ? SocialController::retryAt($viewer, $person) : null;
+        $retry = !$link && !$person->is($viewer) ? SocialController::retryAt($viewer, $person) : null;
 
-        $attended = DB::table('rsvps')->join('events', 'events.id', '=', 'rsvps.event_id')
-            ->where('rsvps.user_id', $person->id)->where('rsvps.state', 'confirmed')
-            ->where('events.state', 'published')->where('events.ends', '<=', now())
-            ->orderByDesc('events.starts')->orderByDesc('events.id')
-            ->get(['events.id', 'events.title', 'events.place', 'events.starts', 'events.cover']);
-
+        $registrations = ProfileEvents::registrations($person, $own);
         $terms = DB::table('terms')->where('state', 'active')->pluck('label', 'id');
         $works = PortfolioController::visible($person, $own, $link?->state === 'accepted')->get();
         $network = MemberProfile::network($viewer, $person, $memberPreview);
@@ -94,19 +114,16 @@ class DirectoryController extends Controller
             ->latest('published_at')->latest('id')->paginate(4, $columns, 'companies_page')
             ->appends($pages)->fragment('member-companies');
 
-        $cvChanged = false;
-        if ($own && ($draft = ProfileDraft::find($person->id))) {
-            $cvChanged = ($draft->payload['profile']['cv'] ?? null) !== $person->p('cv', null);
-        }
+        $pendingSections = $own ? ProfileDraft::pendingSections($person) : [];
 
-        return view('people.show', compact('cvChanged', 'attended', 'person', 'link', 'retry', 'items', 'terms', 'works', 'own', 'memberPreview', 'network', 'opportunities', 'companies'));
+        return view('people.show', compact('pendingSections', 'registrations', 'person', 'link', 'retry', 'items', 'terms', 'works', 'own', 'memberPreview', 'network', 'opportunities', 'companies'));
     }
 
     public function file(Request $r, User $person, string $slot)
     {
         $v = $r->user();
         abort_unless(in_array($slot, ['picture', 'cover', 'cv']), 404);
-        if (! $v->is($person)) {
+        if (!$v->is($person)) {
             $review = $v->allowed('review') && $person->state === 'pending' && $slot !== 'cv';
             $thumbnail = $slot === 'picture' && $r->query('size') === 'avatar' && $v->canBrowse()
                 && $v->state !== 'active' && User::visible($v)->whereKey($person->id)->exists();
@@ -130,7 +147,7 @@ class DirectoryController extends Controller
         $q = User::visible($r->user());
         foreach (config('mtc.categories') as $key => $label) {
             if ($r->filled($key)) {
-                $q->whereJsonContains('profile->'.$key, $r->integer($key));
+                $q->whereJsonContains('profile->' . $key, $r->integer($key));
             }
         }
         if ($r->filled('min')) {
@@ -150,7 +167,47 @@ class DirectoryController extends Controller
         }
         $search = new MemberSearch($r->input('q'));
         $candidates = $search->filter($q, $ls, $terms, $r->input('city'));
-        $people = $q->orderBy('name')->orderBy('id')->paginate(12)->withQueryString();
+        $sorts = self::SORTS;
+        if ($r->filled('q')) {
+            $sorts = ['relevance' => 'الأكثر تطابقًا'] + $sorts;
+        }
+        $sort = $r->input('sort');
+        if (!is_string($sort) || !isset($sorts[$sort])) {
+            $sort = $r->filled('q') ? 'relevance' : 'newest';
+        }
+        $seed = null;
+        switch ($sort) {
+            case 'relevance':
+                $search->rank($q, $ls, $terms);
+                break;
+            case 'newest':
+                $q->latest('joined_at')->latest('id');
+                break;
+            case 'active':
+                $q->latest('last_visit_at');
+                break;
+            case 'experience':
+                $q->orderByRaw("CAST(json_extract(profile, '$.years') AS INTEGER) DESC");
+                break;
+            case 'views':
+                $q->orderByDesc('profile_views');
+                break;
+            case 'random':
+                // Keep a shuffle stable across pages without persisting the result set.
+                $seed = $r->query('seed');
+                if (!is_string($seed) || !preg_match('/^[a-f0-9]{16}$/D', $seed)) {
+                    $seed = bin2hex(random_bytes(8));
+                }
+                DB::connection()->getReadPdo()->sqliteCreateFunction(
+                    'mtc_shuffle',
+                    static fn($id, $seed) => hash('xxh64', $seed . ':' . $id),
+                    2
+                );
+                $q->orderByRaw('mtc_shuffle(users.id, ?)', [$seed]);
+                break;
+        }
+        $people = $q->orderBy('name')->orderBy('id')->paginate(24)
+            ->appends($r->except(['page', 'seed', 'sort']))->appends(['sort' => $sort, 'seed' => $seed]);
         $suggestions = $people->total() === 0 && $r->filled('q') ? $search->suggestions($candidates, $terms) : [];
         $cards = $this->cards($people, $terms, $r, $search);
         $filters = [];
@@ -161,7 +218,7 @@ class DirectoryController extends Controller
         }
         foreach (['city' => 'المدينة', 'min' => 'الخبرة من', 'max' => 'الخبرة إلى'] as $key => $title) {
             if ($r->filled($key)) {
-                $filters[$key] = $title.' '.$r->input($key);
+                $filters[$key] = $title . ' ' . $r->input($key);
             }
         }
         foreach (['kind' => config('mtc.kind_labels'), 'side' => ['offer' => 'بيقدّم', 'need' => 'بيدوّر على'], 'payment' => config('mtc.payments')] as $key => $options) {
@@ -170,14 +227,14 @@ class DirectoryController extends Controller
             }
         }
 
-        return view('people.index', compact('people', 'terms', 'cards', 'filters', 'suggestions'));
+        return view('people.index', compact('people', 'terms', 'cards', 'filters', 'suggestions', 'sorts', 'sort'));
     }
 
     public function suggest(Request $r)
     {
         $r->validate(['kind' => ['required', Rule::in(array_keys(config('mtc.categories')))], 'label' => 'required|string|max:80']);
         $exists = DB::table('terms')->where(['kind' => $r->kind, 'label' => $r->label])->exists();
-        ensureThat(! $exists, 'الاقتراح موجود بالفعل أو تحت المراجعة.');
+        ensureThat(!$exists, 'الاقتراح موجود بالفعل أو تحت المراجعة.');
         DB::table('terms')->insert(['kind' => $r->kind, 'label' => $r->label, 'author' => auth()->id(), 'created_at' => now()]);
 
         return back()->with('ok', 'وصل اقتراحك للمراجعة.');

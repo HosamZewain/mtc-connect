@@ -2,13 +2,13 @@
 
 [Development](development.md) · [Testing](testing.md) · [Maintainers](maintainers.md)
 
-MTC Connect is a server-rendered Laravel application. Browser requests enter through [public/index.php](../public/index.php). [Web routes](../routes/web.php) organize application endpoints into public, guest, account, applicant, browse, member and administration groups.
+DTC Connect is a server-rendered Laravel application. Browser requests enter through [public/index.php](../public/index.php). [Web routes](../routes/web.php) organize application endpoints into public, guest, account, applicant, browse, member and administration groups.
 
 Middleware controls access to each route group, controllers enforce resource-level decisions, and Blade renders Arabic pages. Client scripts progressively enhance forms, dialogs, sharing, uploads and push notifications.
 
 ## Follow a request
 
-​```mermaid
+```mermaid
 flowchart LR
     Browser --> Entry[public/index.php]
     Entry --> Routes[Web routes]
@@ -21,7 +21,7 @@ flowchart LR
     Views --> Browser
     Controller --> Queue[After-commit jobs]
     Queue --> Push[Optional Web Push]
-​```
+```
 
 | Location                                                                                  | Responsibility                                                                                 |
 | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -62,7 +62,7 @@ Route middleware establishes the initial access boundary. Controllers and domain
 
 ## Account lifecycle
 
-​```mermaid
+```mermaid
 stateDiagram-v2
     [*] --> draft : Registration
     draft --> pending : Submit for review
@@ -73,7 +73,7 @@ stateDiagram-v2
     pending --> rejected : Reject
     active --> suspended : Suspend
     suspended --> active : Restore
-​```
+```
 
 An account in `draft` and a row in `profile_drafts` describe different things. A newly registered person can have no saved edits. An active member can have a published profile and a separate encrypted draft.
 
@@ -81,14 +81,14 @@ Saving a tab changes the draft. Publishing checks the revision and applies the n
 
 New applicants normally go through review. Automatic admission applies to eligible first submissions and requires consent. Changing the setting leaves in-progress reviews intact.
 
-| Viewer                               | Access                                                                                                                        |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| Guest                                | Public site content, deliberately published meetup previews and opt-in public profile fields                                  |
-| Draft, pending or revision requested | Directory summaries, company and opportunity browsing, meetup details and RSVP. Profile editing follows the account state.    |
-| Active member                        | Eligible member profiles and community interactions subject to visibility, blocks, audience and ownership checks              |
-| Moderator                            | Individual capabilities granted by the owner. Registration management does not grant access to the attendance contact export. |
-| Super Admin                          | Administrative permissions, moderator grants and confirmed attendee contact exports                                           |
-| Suspended account                    | New login blocked and community access restricted                                                                             |
+| Viewer | Access |
+| --- | --- |
+| Guest | Public site content, all published events including venues, details, sanitized covers and confirmed totals and opt-in public profile fields |
+| Draft, pending or revision requested | Directory summaries, company and opportunity browsing, meetup details and RSVP. Profile editing follows the account state. |
+| Active member | Eligible member profiles and community interactions subject to visibility, blocks, audience and ownership checks |
+| Moderator | Individual capabilities granted by the owner. Registration management does not grant access to the attendance contact export. |
+| Super Admin | Administrative permissions, moderator grants and confirmed attendee contact exports |
+| Suspended account | New login blocked and community access restricted |
 
 ## Domain rules to preserve
 
@@ -97,8 +97,9 @@ New applicants normally go through review. Automatic admission applies to eligib
 - [AccountController](../app/Http/Controllers/AccountController.php) handles authentication, registration, password recovery, LinkedIn authentication, account status and settings.
 - [ProfileController](../app/Http/Controllers/ProfileController.php) verifies each revision before replacing saved data. Keep uploads private and discard staged files if a stale revision is rejected.
 - [DirectoryController](../app/Http/Controllers/DirectoryController.php) and [MemberSearch](../app/Support/MemberSearch.php) apply visibility and search rules. Fold Arabic variants consistently and exclude private or paused listings.
+- Home pages sample up to six members per visit. Guest samples require explicit public homepage consent. The directory shows 24 members per page, newest membership first by default. A text query defaults to relevance across names, titles, tags, location, bio and eligible listings. Explicit sorting overrides that default. Activity uses the latest recorded visit. Random directory pages carry a shared seed in pagination links.
 - [SharingController](../app/Http/Controllers/SharingController.php) handles public profile routes, generated sharing images, sitemap generation and sharing preferences.
-- [PublicProfile](../app/Support/PublicProfile.php) builds an explicit set of selected fields. A member's full record, CV, private needs and draft data must stay out of public pages, metadata and sitemaps. Public sharing and search indexing are separate choices.
+- [PublicProfile](../app/Support/PublicProfile.php) builds an explicit set of selected fields. A member's full record, CV, private needs and draft data must stay out of public pages, metadata and sitemaps. Public sharing and search indexing are separate choices. The final publishing step preselects a public profile for new applicants who can review individual fields or choose members only and preserves the current audience on quick edits. A manual application carries a temporary public opt-in until the membership decision. Approval activates it, while rejection or a revision request clears it. Every enabled public link includes confirmed registrations, published companies with logos, open opportunity summaries and member-visible work. Legacy links resolve these same sections at read time without changing stored field selections, indexing or homepage promotion. Public image requests recheck the current published logo or work audience and return a re-encoded image.
 - [PortfolioController](../app/Http/Controllers/PortfolioController.php) handles portfolio browsing, editing and associated media requests.
 - [SocialController](../app/Http/Controllers/SocialController.php) handles connections, blocks, reports, alerts and push notification management. The accepted relationship affects contact visibility. Evaluate blocks in both directions.
 
@@ -113,6 +114,14 @@ Companies and opportunities have pending and published representations. Reviews 
 [EventsController](../app/Http/Controllers/EventsController.php) handles event browsing, covers, RSVP, administrative editing and moderation decisions.
 
 The application allows one RSVP per user and event. Only `confirmed` counts toward capacity and the contact export. `maybe`, `declined` and `waiting` are distinct.
+
+The homepage preview flag controls featuring only. Guests cannot RSVP or see names. Signed-in viewers with event access can RSVP, switch between response totals and see confirmed names.
+
+Registration requires a job title and a mobile number, including after LinkedIn sign-in. Existing accounts can fill missing fields on the event page before confirming or joining the queue. They can also update an existing reservation without losing their place. Declining, changing to maybe and cancelling remain available without those fields.
+
+Only active members see profile links and the names on new maybe or declined replies submitted with the visibility notice. Earlier private replies count toward totals only.
+
+The waiting list requires registration management permission. Members can see their own waiting entries on their profiles. Visitors to member profiles see confirmed registrations only.
 
 If capacity opens before the start, promotion respects queue order. A past meetup on a profile reflects a confirmation retained through the end of the event. It is not a physical check-in.
 

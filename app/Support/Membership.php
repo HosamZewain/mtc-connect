@@ -49,10 +49,19 @@ final class Membership
         if (in_array($action, ['revise', 'rejected', 'suspended'])) {
             ensureThat(filled($note), 'اكتب سبب القرار.');
         }
+        $publicOnApproval = $u->state === 'pending' ? $u->p('public_on_approval', []) : [];
+        if ($publicOnApproval) {
+            $profile = $u->profile;
+            unset($profile['public_on_approval']);
+            $u->profile = $profile;
+        }
         $u->state = $action === 'restore' ? 'active' : $action;
         $u->review_note = $note;
         if ($action === 'active') {
             $u->joined_at = now();
+            if ($publicOnApproval) {
+                PublicProfile::setAudience($u, $publicOnApproval);
+            }
         }
         if ($action === 'suspended') {
             $u->setRememberToken(null);

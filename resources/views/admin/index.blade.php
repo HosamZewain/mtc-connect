@@ -6,7 +6,7 @@
 @endpush
 @elseif($page==='members')
 @push('head')
-<link rel="stylesheet" href="/assets/admin-members.css?v=1">
+<link rel="stylesheet" href="/assets/admin-members.css?v=2">
 <script defer src="/assets/admin-members.js?v=1"></script>
 @endpush
 @endif

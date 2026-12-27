@@ -1,8 +1,8 @@
-<p align="center"><img src="public/assets/mark.svg" width="100" alt="MTC"></p>
+<p align="center"><img src="public/assets/mark.svg" width="100" alt="DTC"></p>
 
-# MTC Connect
+# DTC Connect
 
-MTC Connect helps members of **Mansoura Tech Community** find people to work with. A member can describe the help they offer, search in Arabic or English, request a connection, and meet other members at a local event.
+DTC Connect helps members of **Delta Tech Community** find people to work with. A member can describe the help they offer, search in Arabic or English, request a connection, and meet other members at a local event.
 
 [Community website](https://mtc.hosam.dev) · [Contribute](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Report a security concern](SECURITY.md)
 

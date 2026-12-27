@@ -1,0 +1,24 @@
+.top .actions{position:relative}
+.alert-menu .bell{justify-content:center;min-width:42px;min-height:42px;list-style:none}
+.alert-menu .bell::-webkit-details-marker{display:none}
+.alert-menu[open]>.bell{margin:0;background:var(--soft);color:var(--blue)}
+.alert-menu sup{padding-inline:4px;line-height:18px}
+.alert-popover{position:absolute;inset-inline-end:0;top:calc(100% + 12px);width:min(370px,92vw);max-height:calc(100vh - 165px);max-height:calc(100dvh - 165px - env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;overflow:hidden;z-index:10;border:1px solid var(--line);border-radius:18px;background:white;box-shadow:0 15px 44px #10244c24}
+.alert-menu-head,.alert-menu-all{flex:none;display:flex;align-items:center;gap:8px;padding:13px 17px}
+.alert-menu-head{justify-content:space-between;border-bottom:1px solid var(--line)}
+.alert-menu-head h2{font-size:18px}
+.alert-menu-head span,.alert-menu-meta b{font-size:12px;font-weight:750;color:var(--mint);background:#def8f2;border-radius:8px;padding:2px 8px}
+.alert-menu-list{overflow-y:auto;overscroll-behavior:contain;min-height:0}
+.alert-menu-list p,.alert-menu-list noscript{display:flex;align-items:center;justify-content:center;gap:9px;padding:28px 12px;text-align:center;font-size:14px;color:var(--muted)}
+.alert-menu-list form+form{border-top:1px solid var(--line)}
+.alert-menu-item{display:flex;flex-direction:column;align-items:stretch;gap:4px;width:100%;text-align:right;padding:12px 17px;background:white;border-radius:0;color:var(--ink);font-size:14px;line-height:1.65}
+.alert-menu-item.unread{background:#f4f8ff;box-shadow:inset -3px 0 var(--blue)}
+.alert-menu-item:hover,.alert-menu-item:focus-visible,.alert-menu-all:hover{background:var(--soft);transform:none;text-decoration:none}
+.alert-menu-item:focus-visible,.alert-menu-all:focus-visible{outline:2px solid var(--blue);outline-offset:-3px}
+.alert-menu-title,.alert-menu-body{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.alert-menu-body,.alert-menu-meta{color:var(--muted);font-size:13px;font-weight:500}
+.alert-menu-meta{display:flex;align-items:center;gap:8px;font-size:12px}
+.alert-menu-meta b{padding:0 7px}
+.alert-menu-all{justify-content:center;border-top:1px solid var(--line);font-size:14px;font-weight:800;color:var(--blue)}
+.alert-menu-all svg{width:17px;height:17px}
+@media(max-height:480px){.alert-menu-head,.alert-menu-all{padding-block:6px}.alert-popover{max-height:calc(100dvh - 105px)}}

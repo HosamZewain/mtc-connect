@@ -2,7 +2,7 @@
 <div class="photo-wall">
 @foreach($site['photos'] as $photo)
 @php($src=isset($preview)?'/admin/preview/'.basename($photo).'?v='.imageVersion($photo):'/'.$photo)
-<a href="{{$src}}" class="photo-tile"><img src="{{$src}}" loading="lazy" alt="{{$site['photo_captions'][$photo]??'من لقاءات مجتمع المنصورة للتكنولوجيا · صورة '.$loop->iteration}}"><span>{{mtcIcon('eye')}} {{$site['photo_captions'][$photo]??'عرض الصورة'}}</span></a>
+<a href="{{$src}}" class="photo-tile"><img src="{{$src}}" loading="lazy" alt="{{$site['photo_captions'][$photo]??'من لقاءات مجتمع الدلتا للتكنولوجيا · صورة '.$loop->iteration}}"><span>{{mtcIcon('eye')}} {{$site['photo_captions'][$photo]??'عرض الصورة'}}</span></a>
 @endforeach
 </div>
 <dialog id="photo-viewer" aria-label="معرض صور اللقاءات">

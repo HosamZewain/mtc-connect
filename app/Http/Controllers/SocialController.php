@@ -114,7 +114,7 @@ class SocialController extends Controller
             $subject = $id;
         }
         if ($r->kind === 'opportunity') {
-            $subject = Opportunities::visible($u)->where('id', $id)->firstOrFail()->user_id;
+            $subject = OpportunitiesController::visible($u)->where('id', $id)->firstOrFail()->user_id;
         }
         if ($r->kind === 'connection') {
             $c = DB::table('connections')->where('recipient', $u->id)->where('id', $id)->firstOrFail();
@@ -132,7 +132,15 @@ class SocialController extends Controller
 
     public function alerts(Request $r)
     {
-        $alerts = DB::table('alerts')->where('user_id', auth()->id())->latest('id')->paginate(24);
+        $inbox = DB::table('alerts')->where('user_id', $r->user()->id);
+        if ($r->ajax() && $r->boolean('recent')) {
+            $unread = (clone $inbox)->whereNull('seen')->count();
+            $alerts = $inbox->latest('id')->limit(5)->get(['id', 'title', 'body', 'created_at', 'seen']);
+
+            return view('partials.recent-alerts', compact('alerts', 'unread'));
+        }
+
+        $alerts = $inbox->latest('id')->paginate(24);
 
         return view('alerts', compact('alerts'));
     }
@@ -176,7 +184,7 @@ class SocialController extends Controller
         $device = $this->currentDevice($r);
         abort_unless($device, 410);
         try {
-            $sent = $sender->send($device, ['title' => 'MTC Connect', 'body' => 'إشعار تجريبي وصل لجهازك بنجاح.', 'test' => $r->input('test')]);
+            $sent = $sender->send($device, ['title' => 'DTC Connect', 'body' => 'إشعار تجريبي وصل لجهازك بنجاح.', 'test' => $r->input('test')]);
         } catch (\Throwable) {
             return response()->json(['message' => 'تعذّر إرسال الإشعار التجريبي. حاول تاني.'], 503);
         }

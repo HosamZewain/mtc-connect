@@ -1,5 +1,5 @@
 name: Bug report
-description: Describe a reproducible problem in MTC Connect.
+description: Describe a reproducible problem in DTC Connect.
 body:
   - type: markdown
     attributes:

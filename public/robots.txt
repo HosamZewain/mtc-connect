@@ -4,7 +4,6 @@ Disallow: /admin
 Disallow: /files
 Disallow: /people
 Disallow: /companies
-Disallow: /events
 Disallow: /opportunities
 Disallow: /connections
 Disallow: /alerts

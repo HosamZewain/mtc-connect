@@ -82,7 +82,7 @@ find('#previewBtn')?.addEventListener('click',()=>{
  const api=(url,data,method='POST')=>fetch(url,{method,headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':find('meta[name=csrf-token]').content},body:JSON.stringify(data)});
  async function setup(){
   if(!('serviceWorker' in navigator))throw Error();
-  await navigator.serviceWorker.register('/sw.js?v=5',{updateViaCache:'none'});
+  await navigator.serviceWorker.register('/sw.js?v=6',{updateViaCache:'none'});
   if(!push)return;
   if(apple&&!installed()){
    push.hidden=true;notice('على iPhone أو iPad افتح التطبيق من أيقونة الشاشة الرئيسية الأول.');return;

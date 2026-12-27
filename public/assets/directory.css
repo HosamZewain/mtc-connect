@@ -1,0 +1,37 @@
+.directory-title,.directory-query,.directory-sort,.directory-search summary{display:flex;align-items:center;gap:10px}
+.directory-title{margin-bottom:12px;flex-wrap:wrap}
+.directory-title h1{font-size:clamp(22px,2vw,28px)}
+.directory-tools{background:white;border:1px solid var(--line);border-radius:16px;padding:12px;position:relative;--sort:266px;--filters:122px;--space:10px}
+.directory-query{padding-inline-end:calc(var(--filters) + var(--sort) + 2 * var(--space))}
+.directory-tools :is(button,summary,select),.directory-tools #member-search{min-height:44px;padding:7px 14px;font-size:14px;line-height:1.6}
+.directory-tools #member-search{font-size:16px;flex:1}
+.directory-tools button{white-space:nowrap}
+.directory-tools .directory-search summary,.directory-sort{position:absolute;top:12px}
+.directory-tools .directory-search summary{inset-inline-end:calc(12px + var(--sort) + var(--space));width:var(--filters);justify-content:center;color:var(--blue);background:#eff4ff;border-radius:12px;gap:6px;padding-inline:4px}
+.directory-search summary::-webkit-details-marker{display:none}
+.directory-tools summary:hover,.directory-tools details[open] summary{background:#dce8ff}
+.directory-search details[open]{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.directory-search details .gap{margin:14px 0 0}
+.directory-sort{inset-inline-end:12px;width:var(--sort);gap:8px}
+.directory-sort label{font-size:14px;white-space:nowrap}
+.directory-sort select{flex:1;padding-inline:7px}
+.directory-active{margin-top:10px;font-size:14px}
+.directory-active .tag{white-space:normal;overflow-wrap:anywhere}
+.directory-tools~.people-grid{margin-top:16px}
+@container workspace (max-width:740px){
+    .directory-tools{--filters:108px;--sort:230px}
+    .directory-query{padding:0 0 54px;gap:8px}
+    .directory-tools .directory-search summary,.directory-sort{top:66px}
+    .directory-tools .directory-search summary{inset-inline-start:12px;inset-inline-end:auto}
+    .directory-sort{width:min(var(--sort),calc(100% - 24px - var(--filters) - var(--space)))}
+    .directory-sort label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .directory-tools~.people-grid{margin-top:12px}
+}
+@container workspace (max-width:400px){
+    .directory-tools{--filters:94px;--space:6px}
+    .directory-tools :is(button,summary,select){font-size:13px;padding-inline:6px}
+    .directory-sort{gap:5px}
+    .directory-query button{width:44px}
+    .directory-query button span{display:none}
+    .directory-tools #member-search{padding-inline:8px}
+}

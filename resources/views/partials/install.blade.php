@@ -1,5 +1,5 @@
 <section class="panel stack" id="install-panel">
-<div class="spread"><h2 class="line">{{mtcIcon('smartphone')}} تثبيت MTC Connect</h2>
+<div class="spread"><h2 class="line">{{mtcIcon('smartphone')}} تثبيت DTC Connect</h2>
 <button type="button" id="install" hidden>تثبيت التطبيق</button></div>
 <p id="install-status" role="status">ضيف التطبيق على الشاشة الرئيسية عشان تفتحه بضغطة.</p>
 <details id="install-help"><summary>طريقة التثبيت على الموبايل</summary>

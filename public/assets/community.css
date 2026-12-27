@@ -1,9 +1,8 @@
-.event-card .eventcover{height:auto;max-height:none;object-fit:contain}
-.single-meet .event-card .eventcover,.admin-cover{width:155px;max-width:100%;height:auto;border-radius:12px}
+.admin-cover{width:155px;max-width:100%;height:auto;border-radius:12px}
 .eventcover.full-cover{height:auto;max-height:none;object-fit:contain}
 .rsvp-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .rsvp-choices button{padding:10px 4px;line-height:1.5}
-@media(max-width:600px){.single-meet .event-card .eventcover{width:100%}.rsvp-choices{gap:5px}.rsvp-choices button{font-size:13px}}
+@media(max-width:600px){.rsvp-choices{gap:5px}.rsvp-choices button{font-size:13px}}
 .landing.member{background:#f5f8fd}
 .landing .hero-member{margin-top:24px;border-radius:22px;border:1px solid var(--line)}
 .landing .hero-member h1{font-size:clamp(23px,3vw,34px)}
@@ -11,8 +10,6 @@
 .landing-directory{padding-block:28px}
 .landing-directory>.spread{margin-bottom:16px}
 .landing-directory .grid>:only-child{grid-column:1/-1}
-.landing-directory .grid>article:only-child{display:grid;grid-template-columns:minmax(170px,35%) 1fr;align-items:center}
-.landing-directory article:only-child img{grid-row:span 2}
 .landing-directory .avatar{width:68px;height:68px}
 .landing-directory .panel.line{gap:15px}
 .landing-directory .panel.line .stamp{flex:none}
@@ -37,7 +34,6 @@
 .share-box [role=status]:not(:empty){display:block;color:var(--mint)}
 .public-fallback{background:radial-gradient(circle at 20% 140%,#00afab,transparent 55%),linear-gradient(120deg,#112d78,#2558ed)}
 @media(max-width:620px){
- .landing-directory .grid>article:only-child{display:flex}
  .photo-tile:only-child img{aspect-ratio:1.4}
  .share-grid .check{font-size:13px;padding:6px;gap:6px}
  .share-box .row{gap:8px}
@@ -45,4 +41,39 @@
  .share-box button svg{width:17px;height:17px}
  .landing .hero-member{margin-top:14px}
  .hero-member .btn{font-size:14px;padding:9px}
+}
+
+/* The venue and the stretched details link are independent tap targets. */
+.event-map{position:relative;z-index:1;max-width:100%;width:fit-content;min-height:36px;font-weight:700;text-decoration:underline;text-underline-offset:4px}
+.event-map bdi,.event-card .line bdi{min-width:0;overflow-wrap:anywhere}
+.event-grid{align-items:stretch;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:22px}
+.event-grid article{position:relative;isolation:isolate;padding:16px;gap:12px}
+.event-grid article:hover{border-color:#a5baf7;box-shadow:0 8px 24px #10244c0d}
+.featured-meetup::after{content:"";position:absolute;inset:0;border-radius:18px}
+.event-map:focus-visible,.featured-meetup:focus-visible::after{outline:3px solid var(--blue);outline-offset:3px}
+.event-grid .eventcover{display:block;width:100%;height:auto;max-height:none;aspect-ratio:36/17;object-fit:cover;object-position:center 58%;border-radius:12px;background:var(--soft)}
+.event-grid .event-placeholder{display:grid;place-items:center;color:var(--blue);background:linear-gradient(120deg,var(--soft),#dcf7f2)}
+.event-placeholder svg{width:44px;height:44px}
+.event-grid h3{font-size:clamp(18px,1.55vw,21px);line-height:1.5;padding-block-start:4px}
+.event-grid .featured-meetup{color:var(--ink)}
+.event-grid .line{gap:9px;line-height:1.6;font-size:15px;min-height:28px}
+.event-grid .line:not(a){color:var(--muted)}
+.event-grid .line svg{color:var(--mint);width:18px;height:18px}
+.event-when span{overflow-wrap:normal;font-variant-numeric:tabular-nums}
+.event-actions{margin-top:auto;padding-top:12px;border-top:1px solid var(--line);min-height:46px}
+.event-actions .textlink{color:var(--blue);display:inline-flex;align-items:center;gap:6px}
+.event-grid article>:not(.eventcover){margin-inline:4px}
+@media(min-width:735px){
+ .event-grid article:only-child{display:grid;grid-template-columns:40% minmax(0,1fr);align-items:center;column-gap:24px}
+ .event-grid .event-card:only-child .eventcover{grid-row:1/span 5}
+ .event-grid .featured-card:only-child .eventcover{grid-row:1/span 3}
+ @supports(grid-template-rows:subgrid){
+  .event-grid article:not(:only-child){display:grid;grid-template-rows:subgrid;grid-row:span 6;align-items:start}
+  .event-grid .featured-card:not(:only-child){grid-row:span 4}
+ }
+}
+@media(max-width:734px){
+ .event-grid{grid-template-columns:1fr;gap:16px}
+ .event-grid article{gap:10px;padding:13px}
+ .event-grid .line{font-size:14px}
 }

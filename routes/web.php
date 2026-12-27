@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Route;
 */
 Route::controller(AccountController::class)->group(function () {
     Route::get('/', 'landing');
+    Route::get('/session/resume', 'resume');
 
     Route::get('/gallery/{name}', 'photo')
         ->where('name', '[a-zA-Z0-9._-]+');
@@ -39,11 +40,25 @@ Route::controller(SharingController::class)->group(function () {
 
             Route::get('/{slot}-{version}.jpg', 'image')
                 ->where([
-                    'slot' => 'card|picture|cover',
+                    'slot' => 'card|picture|cover|work|logo',
                     'version' => '[a-f0-9]{20}',
                 ]);
         });
 });
+
+// Public Events
+Route::prefix('events')
+    ->controller(EventsController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('events.index');
+
+        Route::get('/{id}', 'show')
+            ->whereNumber('id')
+            ->name('events.show');
+
+        Route::get('/{id}/cover', 'cover')
+            ->whereNumber('id');
+    });
 
 Route::get('/meetups/{id}/cover', [EventsController::class, 'publicCover'])
     ->whereNumber('id');
@@ -181,20 +196,9 @@ Route::middleware(Member::class . ':browse')->group(function () {
                 ->whereNumber('id');
         });
 
-    // Events
-    Route::prefix('events')
-        ->controller(EventsController::class)
-        ->group(function () {
-            Route::get('/', 'index');
-
-            Route::get('/{id}', 'show')
-                ->whereNumber('id');
-
-            Route::get('/{id}/cover', 'cover');
-
-            Route::post('/{id}/rsvp', 'rsvp')
-                ->middleware('throttle:30,1');
-        });
+    // Event RSVP
+    Route::post('/events/{id}/rsvp', [EventsController::class, 'rsvp'])
+        ->middleware('throttle:30,1');
 });
 
 /*

@@ -30,11 +30,11 @@ class AppServiceProvider extends ServiceProvider
         }
         Paginator::defaultView('partials.pages');
         ResetPassword::toMailUsing(fn ($user, $token) => (new MailMessage)
-            ->subject('استعادة كلمة المرور في MTC Connect')
+            ->subject('استعادة كلمة المرور في DTC Connect')
             ->greeting('أهلًا '.$user->name)
             ->line('وصلنا طلب لتغيير كلمة مرور حسابك.')
             ->action('اختيار كلمة مرور جديدة', route('password.reset', ['token' => $token, 'email' => $user->email]))
             ->line('لو ما طلبتش تغيير كلمة المرور، تجاهل الرسالة.')
-            ->salutation('MTC Connect'));
+            ->salutation('DTC Connect'));
     }
 }
