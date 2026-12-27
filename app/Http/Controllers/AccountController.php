@@ -116,14 +116,14 @@ class AccountController extends Controller
             'agree' => 'accepted',
             'password' => $li ? 'nullable' : User::NEW_PASSWORD_RULE,
         ], MemberBasics::MESSAGES + [
-                'name.string' => 'اكتب اسمك في خانة واحدة.',
-                'email.string' => 'اكتب إيميل واحد.',
-                'birthday.string' => 'راجع تاريخ الميلاد.',
-                'birthday.before_or_equal' => 'الانضمام متاح من يوم عيد ميلادك الـ١٨.',
-                'email.unique' => 'الإيميل مسجل بالفعل. ادخل بحسابك الحالي أو استعد كلمة المرور.',
-                'password.confirmed' => 'تأكيد كلمة المرور غير متطابق.',
-                'password.min' => 'كلمة المرور لازم تكون ٦ أحرف على الأقل.',
-            ]);
+            'name.string' => 'اكتب اسمك في خانة واحدة.',
+            'email.string' => 'اكتب إيميل واحد.',
+            'birthday.string' => 'راجع تاريخ الميلاد.',
+            'birthday.before_or_equal' => 'الانضمام متاح من يوم عيد ميلادك الـ١٨.',
+            'email.unique' => 'الإيميل مسجل بالفعل. ادخل بحسابك الحالي أو استعد كلمة المرور.',
+            'password.confirmed' => 'تأكيد كلمة المرور غير متطابق.',
+            'password.min' => 'كلمة المرور لازم تكون ٦ أحرف على الأقل.',
+        ]);
         $u = new User(['name' => $r->name, 'email' => $r->email, 'password' => $li ? Str::random(60) : $r->password]);
         $u->birthday = $r->birthday;
         $u->whatsapp = internationalPhone($r->whatsapp, mobileOnly: true);

@@ -16,7 +16,7 @@ class SocialController extends Controller
     public function inbox(Request $r)
     {
         $u = $r->user();
-        $rows = DB::table('connections')->where(fn ($q) => $q->where('sender', $u->id)->orWhere('recipient', $u->id))->whereIn('state', ['pending', 'accepted'])->latest('id')->get();
+        $rows = DB::table('connections')->where(fn($q) => $q->where('sender', $u->id)->orWhere('recipient', $u->id))->whereIn('state', ['pending', 'accepted'])->latest('id')->get();
         $others = User::visible($u)->whereIn('id', $rows->pluck('sender')->merge($rows->pluck('recipient')))->get()->keyBy('id');
 
         return view('people.inbox', compact('rows', 'others', 'u'));
@@ -49,7 +49,7 @@ class SocialController extends Controller
             ensureThat(! $u->connection($person), 'عندكم اتصال أو طلب قائم بالفعل.');
             $pair = pairKey($u->id, $person->id);
             if ($retry = self::retryAt($u, $person)) {
-                ensureThat(false, 'تقدر تعيد الطلب يوم '.startsOn($retry));
+                ensureThat(false, 'تقدر تعيد الطلب يوم ' . startsOn($retry));
             }
             ensureThat(DB::table('connections')->where('sender', $u->id)->where('created_at', '>=', today())->count() < (int) setting('limit', 10), 'وصلت للحد اليومي لطلبات التواصل.');
             DB::table('connections')->insert(['sender' => $u->id, 'recipient' => $person->id, 'reason' => $r->reason, 'message' => $r->message, 'pair' => $pair, 'state' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
@@ -79,7 +79,7 @@ class SocialController extends Controller
 
         return back()->with('ok', match ($r->action) {
             'accepted' => 'تم قبول التواصل. افتح بيانات التواصل من جهات اتصالي.',
-            'withdrawn' => 'سحبت الطلب. تقدر تبعت تاني يوم '.startsOn(now()->addDays(30)),
+            'withdrawn' => 'سحبت الطلب. تقدر تبعت تاني يوم ' . startsOn(now()->addDays(30)),
             'declined' => 'تم الاعتذار عن الطلب.',
             default => 'تم إنهاء الاتصال.'
         });

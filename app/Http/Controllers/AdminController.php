@@ -36,13 +36,14 @@ class AdminController extends Controller
         'site' => ['صفحة الزائر', 'panels-top-left', 'content', 'publishSite'],
         'news' => ['الإعلانات', 'megaphone', 'compose', 'send', 'broadcast'],
         'access' => ['الصلاحيات والحدود', 'shield-check'],
-        'audit' => ['سجل الإدارة', 'files']];
+        'audit' => ['سجل الإدارة', 'files']
+    ];
 
     public static function nav()
     {
         $u = auth()->user();
 
-        return array_filter(self::NAV, fn ($n) => $u->super || array_intersect($u->permissions ?? [], array_slice($n, 2)));
+        return array_filter(self::NAV, fn($n) => $u->super || array_intersect($u->permissions ?? [], array_slice($n, 2)));
     }
 
     private function members(Request $r, array $states)
@@ -89,7 +90,7 @@ class AdminController extends Controller
     {
         $nav = self::nav();
         if (! $page) {
-            return redirect('/admin/'.array_key_first($nav));
+            return redirect('/admin/' . array_key_first($nav));
         }
         abort_unless(isset($nav[$page]), 403);
         $rows = null;
@@ -103,20 +104,22 @@ class AdminController extends Controller
         $q = match ($page) {
             'members' => $this->members($r, $states),
             'access' => User::where('super', false)->where('state', 'active'),
-            'reports' => DB::table('reports')->where('kind', '!=', 'delete')->where('subject', '!=', $u->id)->where('user_id', '!=', $u->id)->where(fn ($q) => $q->whereNull('assigned')->orWhere('assigned', $u->id))->orderByRaw("case when state='closed' then 1 else 0 end"),
+            'reports' => DB::table('reports')->where('kind', '!=', 'delete')->where('subject', '!=', $u->id)->where('user_id', '!=', $u->id)->where(fn($q) => $q->whereNull('assigned')->orWhere('assigned', $u->id))->orderByRaw("case when state='closed' then 1 else 0 end"),
             'deletion' => DB::table('reports')->where('kind', 'delete'),
             'companies' => Company::with('submitter:id,name,state')->orderByRaw("case when state='pending' then 0 else 1 end"),
             'opps' => DB::table('opportunities')->orderByRaw("case when pending is not null and state!='closed' then 0 else 1 end"),
             'terms' => DB::table('terms')->orderByRaw("case when state='pending' then 0 else 1 end"),
             'events' => EventsController::withAttendance(),
-            'badges','audit' => DB::table($page),
-            'news' => DB::table('announcements')->when(! $u->super, fn ($q) => $q->where('actor', $u->id)),
+            'badges', 'audit' => DB::table($page),
+            'news' => DB::table('announcements')->when(! $u->super, fn($q) => $q->where('actor', $u->id)),
             default => null
         };
         $table = $q ? AdminTable::apply($q, $r, $page) : [];
         if ($q) {
             $rows = $q->latest($page === 'deletion' ? 'reports.id' : 'id')->paginate(match ($page) {
-                'members' => Membership::PAGE_SIZE, 'terms' => 60, default => 18
+                'members' => Membership::PAGE_SIZE,
+                'terms' => 60,
+                default => 18
             })->withQueryString();
         }
 
@@ -131,20 +134,20 @@ class AdminController extends Controller
             $counts['opps'] = DB::table('opportunities')->whereNotNull('pending')->whereNull('note')->where('state', '!=', 'closed')->count();
         }
         if (isset($nav['reports'])) {
-            $counts['reports'] = DB::table('reports')->where('kind', '!=', 'delete')->where('subject', '!=', $u->id)->where('user_id', '!=', $u->id)->where(fn ($q) => $q->whereNull('assigned')->orWhere('assigned', $u->id))->where('state', '!=', 'closed')->count();
+            $counts['reports'] = DB::table('reports')->where('kind', '!=', 'delete')->where('subject', '!=', $u->id)->where('user_id', '!=', $u->id)->where(fn($q) => $q->whereNull('assigned')->orWhere('assigned', $u->id))->where('state', '!=', 'closed')->count();
         }
         if (isset($nav['deletion'])) {
             $counts['deletion'] = DB::table('reports')->where('kind', 'delete')->where('state', '!=', 'closed')->count();
         }
 
-        $stats = $page === 'dashboard' ? DB::transaction(fn () => CommunityStats::snapshot($r->query('days') === '30' ? 30 : 7)) : null;
+        $stats = $page === 'dashboard' ? DB::transaction(fn() => CommunityStats::snapshot($r->query('days') === '30' ? 30 : 7)) : null;
 
         return view('admin.index', compact('rows', 'page', 'nav', 'u', 'counts', 'states', 'stats', 'table'));
     }
 
     public function member(Request $r, User $person)
     {
-        abort_unless(collect(['review', 'accept', 'reject', 'suspend', 'award', 'reports'])->contains(fn ($p) => $r->user()->allowed($p)), 403);
+        abort_unless(collect(['review', 'accept', 'reject', 'suspend', 'award', 'reports'])->contains(fn($p) => $r->user()->allowed($p)), 403);
 
         if (! $r->user()->super) {
             $staff = $r->user();
@@ -176,10 +179,10 @@ class AdminController extends Controller
                 'canOpenCv' => in_array($person->p('cv_access'), $audiences, true),
                 'works' => $data['canOpen'] ? PortfolioController::visible($person, $viewer->is($person), $connected)->get() : collect(),
                 'connections' => DB::table('connections')->where('state', 'accepted')
-                    ->where(fn ($q) => $q->where('sender', $person->id)->orWhere('recipient', $person->id))->count(),
+                    ->where(fn($q) => $q->where('sender', $person->id)->orWhere('recipient', $person->id))->count(),
                 'registrations' => DB::table('rsvps')->join('events', 'events.id', '=', 'rsvps.event_id')
                     ->where('rsvps.user_id', $person->id)->where('events.state', 'published')
-                    ->where(fn ($q) => $q->whereIn('rsvps.state', ['confirmed', 'waiting'])->orWhere('rsvps.share_reply', true))
+                    ->where(fn($q) => $q->whereIn('rsvps.state', ['confirmed', 'waiting'])->orWhere('rsvps.share_reply', true))
                     ->latest('events.starts')->get(['events.id', 'events.title', 'events.starts', 'rsvps.state']),
                 'opportunities' => OpportunitiesController::visible($viewer)->where('user_id', $person->id)
                     ->whereNotNull('published')->latest('published_at')->get(['id', 'published']),
@@ -207,7 +210,7 @@ class AdminController extends Controller
     {
         $input = $r->validate([
             'action' => ['required', Rule::in(array_keys(Membership::ACTIONS))],
-            'members' => 'required|array|min:1|max:'.Membership::PAGE_SIZE,
+            'members' => 'required|array|min:1|max:' . Membership::PAGE_SIZE,
             'members.*' => 'required|string|size:64',
             'note' => 'nullable|string|max:500',
             'confirm' => 'required_if:action,suspended|accepted_if:action,suspended',
@@ -232,7 +235,7 @@ class AdminController extends Controller
             }
         });
 
-        return back()->with('ok', 'تم تنفيذ «'.Membership::ACTIONS[$action][2].'» على '.count($selected).' من الأعضاء.');
+        return back()->with('ok', 'تم تنفيذ «' . Membership::ACTIONS[$action][2] . '» على ' . count($selected) . ' من الأعضاء.');
     }
 
     public function review(Request $r, User $person)
@@ -286,7 +289,7 @@ class AdminController extends Controller
                 DB::table('terms')->where('author', $member->id)->where('state', 'pending')->delete();
                 DB::table('terms')->where('author', $member->id)->update(['author' => null]);
                 $member->delete();
-                DB::afterCommit(fn () => Storage::disk('local')->deleteDirectory('people/'.$member->id));
+                DB::afterCommit(fn() => Storage::disk('local')->deleteDirectory('people/' . $member->id));
                 recordAction('تنفيذ طلب حذف', $id);
 
                 return;
@@ -302,7 +305,7 @@ class AdminController extends Controller
                 DB::table('reports')->where('id', $id)->update(['state' => 'closed', 'decision' => $r->decision, 'updated_at' => now()]);
                 inform($row->user_id, 'تمت مراجعة بلاغك');
             }
-            recordAction('بلاغ '.$r->action, $id);
+            recordAction('بلاغ ' . $r->action, $id);
         });
 
         return back()->with('ok', 'تم تنفيذ الإجراء.');
@@ -317,7 +320,7 @@ class AdminController extends Controller
         ensureThat(! DB::table('terms')->where(['kind' => $kind, 'label' => $r->label])->where('id', '!=', $item?->id ?? 0)->exists(), 'الاسم مستخدم.');
         DB::table('terms')->updateOrInsert(['id' => $item?->id], ['kind' => $kind, 'label' => $r->label, 'alias' => $r->alias, 'state' => $r->state, 'updated_at' => now()]);
         if ($item?->author) {
-            inform($item->author, 'اقتراحك في الدليل · '.stateLabel($r->state));
+            inform($item->author, 'اقتراحك في الدليل · ' . stateLabel($r->state));
         }
         recordAction('تعديل قائمة', $kind, $r->label);
 
@@ -367,9 +370,14 @@ class AdminController extends Controller
             checkedAccess('publishSite');
         }
         $r->validate([
-            'photos' => 'nullable|array|max:10', 'photos.*' => 'required|image|mimes:png,jpg,jpeg,webp|max:4096',
-            'caption' => 'nullable|string|max:120', 'remove' => 'nullable|array', 'remove.*' => 'integer|min:0',
-            'captions' => 'nullable|array', 'captions.*' => 'nullable|string|max:120', 'expected' => 'nullable|integer|min:0|max:10',
+            'photos' => 'nullable|array|max:10',
+            'photos.*' => 'required|image|mimes:png,jpg,jpeg,webp|max:4096',
+            'caption' => 'nullable|string|max:120',
+            'remove' => 'nullable|array',
+            'remove.*' => 'integer|min:0',
+            'captions' => 'nullable|array',
+            'captions.*' => 'nullable|string|max:120',
+            'expected' => 'nullable|integer|min:0|max:10',
         ], ['photos.max' => 'اختار لحد 10 صور في المرة الواحدة.', 'photos.*.*' => 'كل صورة لازم تكون JPG أو PNG أو WebP لحد 4 MB.']);
         $files = $r->file('photos', []);
         ensureThat(! $r->filled('expected') || $r->integer('expected') === count($files), 'رفع الصور ما اكتملش. اختار الصور تاني.');
@@ -457,9 +465,9 @@ class AdminController extends Controller
         abort_unless(auth()->user()->allowed('content') || auth()->user()->allowed('publishSite'), 403);
         $site = setting('draft', setting('site', siteDefaults()));
         if ($photo) {
-            abort_unless(in_array('gallery/'.$photo, $site['photos']), 404);
+            abort_unless(in_array('gallery/' . $photo, $site['photos']), 404);
 
-            return privateImage('gallery/'.$photo);
+            return privateImage('gallery/' . $photo);
         }
 
         return view('welcome', AccountController::featured() + ['site' => $site, 'preview' => true, 'stats' => CommunityStats::totals()]);
@@ -469,7 +477,7 @@ class AdminController extends Controller
     {
         abort_unless($r->user()->allowed('compose') || $r->user()->allowed('send') || $r->user()->allowed('broadcast'), 403);
         $d = $r->validate(['title' => 'required|string|max:120', 'body' => 'required|string|max:1800', 'city' => 'nullable|string|max:80', 'specialty' => 'nullable|integer|min:1', 'min' => 'nullable|integer|min:0|max:90', 'max' => 'nullable|integer|min:0|max:90', 'token' => 'required|uuid']);
-        $filters = array_filter($r->only(['city', 'specialty', 'min', 'max']), fn ($v) => $v !== null && $v !== '');
+        $filters = array_filter($r->only(['city', 'specialty', 'min', 'max']), fn($v) => $v !== null && $v !== '');
         $q = User::where('state', 'active');
         if (isset($filters['city'])) {
             $q->where('profile->city', $filters['city']);

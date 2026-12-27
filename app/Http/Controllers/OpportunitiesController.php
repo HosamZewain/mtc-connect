@@ -39,11 +39,11 @@ class OpportunitiesController extends Controller
                 continue;
             }
             $op = $key === 'q' ? 'like' : '=';
-            $value = $key === 'q' ? '%'.$r->q.'%' : $r->kind;
+            $value = $key === 'q' ? '%' . $r->q . '%' : $r->kind;
             $q->where(function ($w) use ($mine, $field, $op, $value) {
-                $w->where('published->'.$field, $op, $value);
+                $w->where('published->' . $field, $op, $value);
                 if ($mine) {
-                    $w->orWhere(fn ($d) => $d->whereNull('published')->where('pending->'.$field, $op, $value));
+                    $w->orWhere(fn($d) => $d->whereNull('published')->where('pending->' . $field, $op, $value));
                 }
             });
         }
@@ -103,7 +103,7 @@ class OpportunitiesController extends Controller
             abort_if($row->user_id === auth()->id(), 403);
             ensureThat(! $r->user()->hidden, 'أظهر بروفايلك الأول عشان صاحب الفرصة يقدر يشوفه.');
             ensureThat(DB::table('interests')->insertOrIgnore(['user_id' => auth()->id(), 'opportunity_id' => $id, 'seen_version' => $row->published, 'message' => $r->message, 'created_at' => now()]), 'سبق إرسال اهتمامك بالفرصة.');
-            inform($row->user_id, 'رسالة اهتمام جديدة بفرصتك', '/opportunities/'.$id);
+            inform($row->user_id, 'رسالة اهتمام جديدة بفرصتك', '/opportunities/' . $id);
         });
 
         return back()->with('ok', 'تم إرسال اهتمامك.');
@@ -132,8 +132,8 @@ class OpportunitiesController extends Controller
                 }
             }
             DB::table('opportunities')->where('id', $id)->update($v + ['updated_at' => now()]);
-            recordAction('فرصة '.$r->action, $id);
-            inform($row->user_id, 'تم تحديث حالة الفرصة', '/opportunities/'.$id, $r->note);
+            recordAction('فرصة ' . $r->action, $id);
+            inform($row->user_id, 'تم تحديث حالة الفرصة', '/opportunities/' . $id, $r->note);
         });
 
         return back()->with('ok', 'تم تحديث الفرصة.');
