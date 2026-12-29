@@ -61,6 +61,7 @@
 .event-grid .line svg{color:var(--mint);width:18px;height:18px}
 .event-when span{overflow-wrap:normal;font-variant-numeric:tabular-nums}
 .event-actions{margin-top:auto;padding-top:12px;border-top:1px solid var(--line);min-height:46px}
+.event-grid .featured-card:not(:only-child)>.spread:last-child{margin-top:auto}
 .event-actions .textlink{color:var(--blue);display:inline-flex;align-items:center;gap:6px}
 .event-grid article>:not(.eventcover){margin-inline:4px}
 @media(min-width:735px){
