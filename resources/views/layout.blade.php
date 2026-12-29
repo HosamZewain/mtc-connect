@@ -32,7 +32,7 @@ if ($currentSection==='people' && request()->is('people/*') && isset($person) &&
 <script defer src="/assets/alert-menu.js?v=1"></script>
 @endif
 @stack('head')
-<link rel="stylesheet" href="/assets/community.css?v=3">
+<link rel="stylesheet" href="/assets/community.css?v=4">
 @auth<link rel="stylesheet" href="/assets/member-tools.css?v=1">@endauth
 @if(auth()->user()?->canBrowse())<link rel="stylesheet" href="/assets/companies.css?v=1">@endif
 @if($memberShell)
