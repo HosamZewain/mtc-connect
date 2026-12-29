@@ -67,10 +67,6 @@
  .event-grid article:only-child{display:grid;grid-template-columns:40% minmax(0,1fr);align-items:center;column-gap:24px}
  .event-grid .event-card:only-child .eventcover{grid-row:1/span 5}
  .event-grid .featured-card:only-child .eventcover{grid-row:1/span 3}
- @supports(grid-template-rows:subgrid){
-  .event-grid article:not(:only-child){display:grid;grid-template-rows:subgrid;grid-row:span 6;align-items:start}
-  .event-grid .featured-card:not(:only-child){grid-row:span 4}
- }
 }
 @media(max-width:734px){
  .event-grid{grid-template-columns:1fr;gap:16px}
